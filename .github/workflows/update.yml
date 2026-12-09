@@ -1,0 +1,47 @@
+# Weekly refresh: run the data pipeline, build the page, publish to GitHub Pages.
+# Runs Mondays 23:47 UTC (Tuesday 10:47 in Melbourne during daylight saving), and on demand.
+name: Update dashboard
+
+on:
+  schedule:
+    - cron: "47 23 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Download data and compute indices (about 10 minutes)
+        run: python pipeline/drivers_pipeline.py dashboard_data
+      - name: Build the page
+        run: python site/build_site.py dashboard_data _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
