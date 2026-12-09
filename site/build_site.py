@@ -201,6 +201,24 @@ lede = (f"The relative Niño 3.4 index, which both the Bureau of Meteorology and
 
 data_to = nice_date(max([n34["as_of"], dmiw["as_of"], mjor["as_of"]]))
 
+# Freshness check. Each value has an as_of date; if a source stops updating, flag it instead of
+# showing an old number as if it were current. Limits are generous: about twice each source's usual lag.
+BUILT = dt.datetime.now(dt.timezone.utc).date()
+STALE = []                                     # (what, last value's date) for the banner at the top
+
+
+def age_days(as_of):
+    return (BUILT - dt.date.fromisoformat(as_of[:10])).days
+
+
+def stale_limit(r):
+    """Days after which a value counts as out of date."""
+    if "RONI" in r["index"]:
+        return 110        # three-month mean dated by its middle month; out about six weeks later, updated monthly
+    if r["as_of"][8:10] == "15":
+        return 65         # monthly mean dated mid-month; normally out within three weeks of the month's end
+    return 14             # daily or weekly series
+
 
 # ---------------------------------------------------------------------------
 # Fig. 1: every driver on one monthly time axis (last 36 months)
@@ -437,6 +455,9 @@ def vortex_chart():
     if not v:
         return "", ""
     rows = v["rows"]
+    seen = [r["date"] for r in rows if r["u"] is not None and not r.get("fcst")]
+    if seen and age_days(seen[-1]) > 14:
+        STALE.append(("Polar vortex wind (NASA Ozone Watch)", seen[-1]))
     W, H, L, Rm, T, B = 780, 240, 34, 6, 18, 22
     vals = [x for r in rows for x in (r["min"], r["max"]) + ((r["u"],) if r["u"] is not None else ())]
     ylo, yhi = math.floor(min(vals) / 20) * 20, math.ceil(max(vals) / 20) * 20
@@ -592,16 +613,24 @@ for drv, rows in by_driver.items():
         st = r["state"]
         state_col = (WARM_T if any(w in st for w in ("El Niño", "Positive", "Warmer", "warm", "Above positive")) else
                      COOL_T if any(w in st for w in ("La Niña", "Negative", "Cooler", "cool", "Below negative")) else INK)
+        old = age_days(r["as_of"]) > stale_limit(r)
+        if old:
+            STALE.append((r["index"], r["as_of"]))
         trows.append(
             f'<tr{" class=gstart" if k == 0 else ""}>'
             + (f'<th scope="rowgroup" rowspan="{len(rows)}">{esc(GROUP_NAME.get(drv, drv))}</th>' if k == 0 else "")
             + f'<td class="ix">{esc(r["index"])}</td>'
             f'<td class="num"><b>{val_txt}</b></td>'
             f'<td class="u">{esc(unit)}</td>'
-            f'<td class="d">{esc(nice_date(r["as_of"]) if r["as_of"][8:10] != "15" else month_name(r["as_of"], "%b %Y"))}</td>'
+            f'<td class="d">{esc(nice_date(r["as_of"]) if r["as_of"][8:10] != "15" else month_name(r["as_of"], "%b %Y"))}'
+            + (f'<span class="stale">{age_days(r["as_of"])} days old: source not updated</span>' if old else "") + '</td>'
             f'<td class="st" style="color:{state_col}">{esc(r["state"])}</td>'
             f'<td class="num chg">{chg}</td>'
             f'<td class="nt">{esc(r.get("note") or "")}</td><td class="sc">{row_src(r)}</td></tr>')
+stale_html = ("" if not STALE else
+              '<p class="stalebox"><b>Some values are out of date.</b> These sources have not published a new value recently, '
+              'so the page shows the latest one available: '
+              + "; ".join(f"{esc(w)} (last value {esc(month_name(d, '%b %Y') if d[8:10] == '15' else nice_date(d))})" for w, d in STALE) + ".</p>")
 table_html = ('<table class="tw"><thead><tr><th scope="col">Driver</th><th scope="col">Index</th><th scope="col" class="num">Value</th>'
               '<th scope="col">Unit</th><th scope="col">For</th><th scope="col">State</th><th scope="col" class="num">Change</th>'
               '<th scope="col">Threshold and notes</th><th scope="col">Source</th></tr></thead><tbody>' + "".join(trows) + "</tbody></table>")
@@ -711,6 +740,9 @@ section:first-child{border-top:0;padding-top:2rem}
 .now-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2.5rem;align-items:end;margin-bottom:2rem}
 h1{font-size:2rem;line-height:1.15;letter-spacing:-.02em;max-width:22ch;text-wrap:balance}
 .lede{color:var(--ink2);font-size:.9375rem;max-width:62ch}
+.disclaimer{font-size:.8125rem;color:var(--ink2);max-width:90ch;margin-top:1.25rem;padding-left:.75rem;border-left:2px solid var(--rule)}
+.stalebox{font-size:.875rem;max-width:90ch;margin-top:.75rem;padding:.5rem .75rem;border-left:3px solid var(--warm);background:var(--wash)}
+.tw .stale{display:block;font-size:.75rem;color:var(--warm);font-weight:600}
 .mx{display:grid;row-gap:0}
 .mx-h,.mx-r{display:contents}
 .mx-yr{font-size:.75rem;font-weight:600;white-space:nowrap;overflow:visible;padding-bottom:.125rem}
@@ -942,6 +974,8 @@ page = f"""<!doctype html>
 
 <section id="now">
 <div class="now-top"><div><p class="reading"><b style="color:{sign_text(n34['value'])}">{fmt_signed(n34['value'], 2)} °C</b> relative Niño 3.4, week ending {nice_date(n34['as_of'])}<span>{fmt_signed(n34['change'], 2)} °C in four weeks · BoM El Niño threshold +0.8 °C</span></p><h1>{esc(head)}</h1></div><p class="lede">{esc(lede)}</p></div>
+<p class="disclaimer">An independent summary built from public data each week. It is not a Bureau of Meteorology or NOAA product, and the states shown here are not official declarations: for those, see the <a href="https://www.bom.gov.au/climate/enso/">Bureau's Climate Driver Update</a>.</p>
+{stale_html}
 <figure class="map wide"><div class="scrollx">{img("maps/drivers_map.png", "Map from the tropics to Antarctica showing sea surface temperature anomalies, with each climate driver labelled at the region it describes and its latest value", first=True)}</div>
 <figcaption><b>{F()}</b> Every driver at a glance. Shading: sea surface temperature anomaly, mean of {esc(nice_date(sst_m.get('start', n34['as_of'])))}–{esc(nice_date(sst_m.get('end', n34['as_of'])))}, against the 1991–2020 daily mean. Boxes: Niño 3.4, the IOD's west and east poles (solid), and the Coral, Tasman, north-west and south-east Indian Ocean sea boxes (monthly values). Dashed line: Darwin–Tahiti, the SOI pressure pair. MJO: oval at the current phase's longitude (dashed when weak). Arrows: the westerly belt, drawn further south when SAM is positive (position schematic; sign from the index). Label colours: red warm/positive, blue cool/negative states, as named by each agency. Values are the same as in the table below. {SRC_("oisst", "rn34", "roni", "bomsoi", "ersst", "aao", "romi", "ozone", note=": map drawn here")}</figcaption></figure>
 </section>
@@ -1049,7 +1083,7 @@ page = f"""<!doctype html>
 </div>
 </section>
 </main>
-<footer><span>Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0; Troup SOI); NASA (Ozone Watch). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
+<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0; Troup SOI); NASA (Ozone Watch). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
 <div id="tip" hidden></div>
 <script>{TIP_JS}</script>
 </body>
