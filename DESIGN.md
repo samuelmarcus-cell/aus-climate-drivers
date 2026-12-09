@@ -290,3 +290,13 @@ Caption type in secondary ink, max 80ch, 0.625rem below the figure; "Fig. n." in
 - **Chart type.** Axis labels render at 12 px at any chart width: a script sets `--k` (rendered width / viewBox width) on every `svg.ch`, and label sizes are `calc(12px / var(--k))`. Wide weekly series are full width with a right-hand axis; on phones they scroll, opened at the latest week.
 - **Sections.** Top-level sections open with a 2 px ink rule, a 1.625rem heading and 4.5rem of space (2.75rem on phones). Background's sub-blocks keep the 1 px rule, so the hierarchy reads.
 - **Published charts.** CPC and ECMWF images are never enlarged past their own pixels, and open full size on click.
+
+## Content hierarchy (December 2026)
+
+Three levels, each with one home:
+
+1. **Key findings and numbers** — the headline, four key-finding lines (numbers first, a bold lead), the driver tiles and section readouts.
+2. **Supporting information** — charts with one-line captions (25 words or fewer, saying what is plotted, plus the source line). No caption restates a chart's legend or the numbers the chart already shows; "hover or tap" is said once, in the glance intro.
+3. **Technical detail** — Methods, as collapsible topics with anchors (`#m-indices`, `#m-weekly`, `#m-map`, `#m-plumes`, `#m-outlook`, `#m-mjo`, `#m-strat`, `#m-history`, `#m-sources`, `#m-gaps`). Captions end with a small "Method" link to their topic, which opens it. Every qualification, limitation and citation that is cut from a caption must land here.
+
+Background keeps one or two sentences per driver with citations, after the history heatmap: driver state × region for summer and spring, each cell the % departure from 1991–2020 with n, † below five seasons, years and share above the median on hover, and a "now" tag whose tooltip says exactly what value it is based on. Table thresholds are short; the full note is a tooltip (ⓘ).
