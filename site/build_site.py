@@ -1442,7 +1442,9 @@ def impacts_block():
            "piod": classes["IOD"] == "Positive IOD", "niod": classes["IOD"] == "Negative IOD",
            "psam": classes["SAM"] == "Positive SAM", "nsam": classes["SAM"] == "Negative SAM",
            "mjo": _m["amp"] >= 1, "wvortex": bool(SS) and SS["now"]["vortex_anom"] < 0}
-    tip_now = {"mjo": f"Phase {_m['phase']}, amplitude {_m['amp']:.2f}: check the phase in the cell",
+    tip_now = {"elnino": NOW_TIP["ENSO"], "lanina": NOW_TIP["ENSO"], "piod": NOW_TIP["IOD"], "niod": NOW_TIP["IOD"],
+               "psam": NOW_TIP["SAM"], "nsam": NOW_TIP["SAM"],
+               "mjo": f"Phase {_m['phase']}, amplitude {_m['amp']:.2f}: check the phase in the cell",
                "wvortex": "This spring's Oct–Nov vortex was weaker than average"}
     mark = {"up": ("▲", "more"), "down": ("▼", "less"), "mix": ("◆", "mixed")}
     h = ['<div class="scrollx"><table class="imx"><thead><tr><th scope="col"><span class="sr">Impact</span></th>']
