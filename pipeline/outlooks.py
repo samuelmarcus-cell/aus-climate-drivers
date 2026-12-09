@@ -8,7 +8,7 @@ Writes dashboard_data/outlooks.json and copies images to dashboard_data/external
   ENSO outlook   CPC's official probabilities of La Niña / neutral / El Niño for the next nine
                  overlapping seasons, and of each strength category, both on the relative index
                  (RONI) CPC has used since February 2026. Read from the tables on CPC's pages.
-  ECMWF plume    ECMWF SEAS5 Niño plume from ECMWF's open-charts API (CC BY 4.0).
+  ECMWF plume    ECMWF SEAS5 relative Niño 3.4 plume from ECMWF's open-charts API (CC BY 4.0).
   NMME plume     CPC's North American Multi-Model Ensemble Niño 3.4 forecast (an image; CPC
                  publishes no data file). These are traditional Niño 3.4 anomalies.
   Stratosphere   CPC's Southern Hemisphere polar vortex area (450 K), polar stratospheric cloud
@@ -112,8 +112,8 @@ image("ozone_hole", [f"/products/stratosphere/polar/gif_files/ozone_hole_{Y}_N20
 # ---------------------------------------------------------------------------
 # ECMWF SEAS5 Niño plume (ECMWF open charts, CC BY 4.0). The chart page itself is behind bot
 # protection, so ask ECMWF's open-charts API, which is meant for scripts: it returns JSON whose
-# data.link.href is the current PNG. Ask for Niño 3.4 first; if ECMWF rejects that parameter,
-# take the product's default chart (the log records which one was used).
+# data.link.href is the current PNG. The product's default chart is the relative Niño 3.4 plume
+# (anomalies against ERA5 1991-2020); a guessed region parameter returned 404, so none is sent.
 # ---------------------------------------------------------------------------
 ECMWF_API = "https://charts.ecmwf.int/opencharts-api/v1/products/seasonal_system5_nino_plumes/"
 
@@ -125,7 +125,7 @@ def ecmwf_get(url, binary=False):
     return b if binary else json.loads(b)
 
 
-for q in ("?nino_area=NINO3.4", ""):
+for q in ("",):   # the default chart is the relative Niño 3.4 plume (checked 9 Dec 2026)
     try:
         j = ecmwf_get(ECMWF_API + q)
         href = j["data"]["link"]["href"]
@@ -137,8 +137,8 @@ for q in ("?nino_area=NINO3.4", ""):
         out.setdefault("images", {})["ecmwf_nino34"] = {
             "file": "external/ecmwf_nino34.png", "url": href, "api": ECMWF_API + q,
             "page": "https://charts.ecmwf.int/products/seasonal_system5_nino_plumes",
-            "licence": j.get("license") or j.get("licence") or "CC-BY-4.0", "copyright": j.get("copyright", ""),
-            "what": "ECMWF SEAS5 Niño plume: ensemble members, bias-corrected (traditional anomalies)"}
+            "licence": j.get("meta", {}).get("licence", "CC-BY-4.0"), "copyright": j.get("meta", {}).get("copyright", ""),
+            "what": "ECMWF SEAS5 relative Niño 3.4 plume: bias-corrected ensemble members, anomalies vs ERA5 1991-2020"}
         print("image ecmwf_nino34 from", ECMWF_API + q, "->", href, "| top-level keys:", sorted(j))
         break
     except Exception as e:

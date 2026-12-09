@@ -950,7 +950,8 @@ def img(rel, alt, first=False):
 
 def ext(key, alt):
     m = outl.get("images", {}).get(key)
-    return img(m["file"], alt) if m else '<p class="missing">This chart was not available at the last update.</p>'
+    return (f'<a class="full" href="{esc(m["file"])}" title="Open full size">{img(m["file"], alt)}</a>' if m
+            else '<p class="missing">This chart was not available at the last update.</p>')
 
 
 def ext_src(key):
@@ -1016,12 +1017,12 @@ page = f"""<!doctype html>
 </section>
 
 <section id="enso">
-<div class="sh"><h2>ENSO</h2><p>Weekly relative Niño 3.4, NOAA's RONI and NOAA's official outlook. <a class="bglink" href="#bg-enso">Background: how ENSO works and what it has meant for rainfall</a></p></div>
+<div class="sh"><h2>ENSO</h2><p>Weekly relative Niño 3.4, the NMME and ECMWF model plumes, NOAA's official outlook and its RONI. <a class="bglink" href="#bg-enso">Background: how ENSO works and what it has meant for rainfall</a></p></div>
 <div class="figs">
 <figure><h3>Relative Niño 3.4, weekly</h3>{fig_enso}<figcaption><b>{F()}</b> Relative Niño 3.4 (red) and the traditional index (dashed), last 52 weeks, from NOAA OISST v2.1. Band: BoM's ±0.8 °C. The relative index subtracts the 20°S–20°N mean anomaly and then rescales by S (about 1.2–1.4), so the gap between the lines is not simply the tropical-mean warming. {wk_cmp}{SRC_("oisst", "rn34", "bomenso", note=": weekly index computed here from OISST")}</figcaption></figure>
-<figure class="w2"><h3>Outlook: NOAA's official ENSO forecast</h3><div class="scrollx toend">{fig_outlook or '<p class="missing">CPC outlook not available at the last update.</p>'}</div><figcaption><b>{F()}</b> Left: RONI, three-month means. Right: <a href="{esc(outl.get('enso_strengths', {}).get('url', '#'))}">NOAA CPC's strength probabilities</a> for each coming season: each band spans one strength category of RONI and is shaded by its chance (numbers are percent; hover or tap for detail). Grey band: neutral, ±0.5 °C. {esc(prob_line)}. {SRC_("cpcstr", "cpcprob", "roni")}</figcaption></figure>
 <figure><h3>Model forecasts (NMME)</h3>{ext("nmme_nino34", "NMME model forecasts of Niño 3.4 for the next months, one line per model")}<figcaption><b>{F()}</b> North American Multi-Model Ensemble Niño 3.4 forecasts, each model's ensemble mean, bias-corrected ({ext_src("nmme_nino34")}). These are <em>traditional</em> Niño 3.4 anomalies, so they run about 1 °C above the relative index; read the timing of the decline, not the level. {SRC_("nmme")}</figcaption></figure>
-<figure class="w2"><h3>Model forecasts (ECMWF SEAS5)</h3>{ext("ecmwf_nino34", "ECMWF SEAS5 forecast of Niño 3.4 sea surface temperature anomalies, one line per ensemble member")}<figcaption><b>{F()}</b> ECMWF's SEAS5 seasonal forecast of Niño 3.4 sea surface temperature anomalies, one line per ensemble member, bias-corrected, as published by ECMWF. Like NMME these are <em>traditional</em> anomalies, not the relative index, so read the timing and the spread between members, not the level. Chart <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, © ECMWF, unchanged. {SRC_("ecmwf")}</figcaption></figure>
+<figure><h3>Model forecasts (ECMWF SEAS5)</h3>{ext("ecmwf_nino34", "ECMWF SEAS5 forecast of relative Niño 3.4, one line per ensemble member, with observed values as dots")}<figcaption><b>{F()}</b> ECMWF SEAS5's forecast of <em>relative</em> Niño 3.4, monthly mean anomalies against the ERA5 1991–2020 climatology: each red line is one ensemble member, bias-corrected, and the blue dots are observed values (<a href="https://confluence.ecmwf.int/x/xZQlK">ECMWF's guide to the Niño plumes</a>). Unlike NMME this is a relative index, so its level is comparable with the indices above, but ECMWF computes it with its own data and baseline, so it can differ from them by a few tenths of a degree. A new forecast starts on the 1st of each month. Chart <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, © ECMWF, unchanged. {SRC_("ecmwf")}</figcaption></figure>
+<figure class="w3"><h3>Outlook: NOAA's official ENSO forecast</h3><div class="scrollx toend">{fig_outlook or '<p class="missing">CPC outlook not available at the last update.</p>'}</div><figcaption><b>{F()}</b> Left: RONI, three-month means. Right: <a href="{esc(outl.get('enso_strengths', {}).get('url', '#'))}">NOAA CPC's strength probabilities</a> for each coming season: each band spans one strength category of RONI and is shaded by its chance (numbers are percent; hover or tap for detail). Grey band: neutral, ±0.5 °C. {esc(prob_line)}. {SRC_("cpcstr", "cpcprob", "roni")}</figcaption></figure>
 <figure class="w3"><h3>ENSO since 1950</h3><div class="scrollx toend">{fig_roni}</div><figcaption><b>{F()}</b> NOAA's Relative Oceanic Niño Index (RONI), three-month means, its official ENSO index since February 2026. Band: NOAA's ±0.5 °C. Strongest El Niño peaks: {esc(peak_list)} °C (NOAA can revise recent values). {SRC_("roni")}</figcaption></figure>
 </div>
 </section>
