@@ -1,0 +1,15 @@
+# Temporary: list what the Bureau of Meteorology's public anonymous FTP server offers. Delete after use.
+name: Probe BoM FTP
+on:
+  push:
+    branches: [probe-bom-ftp]
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for p in anon/ anon/gen/ anon/home/ anon/gen/clim_data/ anon/home/ncc/ anon/home/ncc/www/ anon/home/ncc/www/sco/ anon/home/ncc/www/sco/soi/ anon/gen/fwo/; do
+            echo "=== $p"; curl -s --max-time 60 --list-only "ftp://ftp.bom.gov.au/$p" | head -80 || echo "(failed)"
+          done
