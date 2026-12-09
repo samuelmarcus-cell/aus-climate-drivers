@@ -1079,7 +1079,7 @@ if _vo:
     _seen = [r for r in _vx if r["date"] <= _o["date"]]
     add_tile("strat", "Vortex", "Wind at 60°S, 10 hPa", fmt_signed(_o["u"], 1), "m/s", _st,
              f"{fmt_signed(_o['u'] - _o['mean'], 1)} against the mean for {dt.date.fromisoformat(_o['date']):%-d %b}",
-             f"{dt.date.fromisoformat(_o['date']).year} to {nice_date(_o['date'])}; dashed = mean",
+             f"This year to {nice_date(_o['date'])}; dashed = mean",
              spark([r["u"] for r in _seen], [f"{nice_date(r['date'])}: {fmt_signed(r['u'], 1)} m/s (mean {fmt_signed(r['mean'], 1)})" for r in _seen],
                    ref=[r["mean"] for r in _seen]))
 
