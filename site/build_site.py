@@ -520,29 +520,30 @@ fig_sst = "".join(bars8)
 
 # Fig. 4: MJO phase diagram (RMM convention; SVG y points down, so flip the y component)
 track = [(r["rmm1"], -r["rmm2"]) for r in mjo[-40:]]
-Rr = max(3, math.ceil(max(max(abs(a), abs(b)) for a, b in track) + 0.3))
+Rr = max(2.5, math.ceil(2 * (max(max(abs(a), abs(b)) for a, b in track) + 0.3)) / 2)
 phase_pos = [(1, -0.86, 0.42), (2, -0.42, 0.88), (3, 0.42, 0.88), (4, 0.86, 0.42), (5, 0.86, -0.36), (6, 0.42, -0.82), (7, -0.42, -0.82), (8, -0.86, -0.36)]
 segs = []
 for i in range(1, len(track)):
     (a, b), (c, d) = track[i - 1], track[i]
     segs.append(f'<line x1="{a:.3f}" y1="{b:.3f}" x2="{c:.3f}" y2="{d:.3f}" stroke="{INK}" stroke-opacity="{0.18 + 0.82 * i / (len(track) - 1):.2f}" '
-                f'stroke-width=".045" stroke-linecap="round"/>')
+                f'stroke-width=".05" stroke-linecap="round"/>')
 fig_mjo = (f'<svg viewBox="{-Rr - .55} {-Rr - .55} {2 * Rr + 1.1} {2 * Rr + 1.1}" role="img" class="ch mjo" '
            f'aria-label="MJO phase diagram of the last 40 days, now in phase {mjo[-1]["phase"]}, amplitude {mjo[-1]["amp"]:.2f}">'
            f'<rect x="{-Rr}" y="{-Rr}" width="{2 * Rr}" height="{2 * Rr}" fill="none" stroke="{RULE}" stroke-width=".02"/>'
            + "".join(f'<line x1="{a}" y1="{b}" x2="{c}" y2="{d}" stroke="{GRID}" stroke-width=".02"/>'
                      for a, b, c, d in [(-Rr, 0, Rr, 0), (0, -Rr, 0, Rr), (-Rr, -Rr, Rr, Rr), (-Rr, Rr, Rr, -Rr)])
            + f'<circle cx="0" cy="0" r="1" fill="#F4F5F6" stroke="{RULE}" stroke-width=".025"/>'
+           + f'<text x="0" y=".06" font-size=".17" fill="{INK2}" text-anchor="middle">weak</text>'
            + "".join(segs)
            + f'<circle cx="{track[0][0]:.3f}" cy="{track[0][1]:.3f}" r=".09" fill="#fff" stroke="{INK2}" stroke-width=".03"/>'
            + f'<circle cx="{track[-1][0]:.3f}" cy="{track[-1][1]:.3f}" r=".15" fill="{RDBU[4]}"/>'
            + "".join(f'<circle cx="{a:.3f}" cy="{b:.3f}" r=".16" class="hit" data-tip="{esc(nice_date(r["date"]))}: phase {r["phase"]}, amplitude {r["amp"]:.2f}"/>'
                      for (a, b), r in zip(track, mjo[-40:]))
-           + "".join(f'<text x="{x * Rr:.2f}" y="{y * Rr:.2f}" font-size="{Rr * .1:.2f}" fill="{INK2}" text-anchor="middle">{p}</text>' for p, x, y in phase_pos)
-           + f'<text x="0" y="{Rr + .38:.2f}" font-size="{Rr * .085:.2f}" fill="{INK2}" text-anchor="middle">Indian Ocean</text>'
-           + f'<text x="0" y="{-Rr - .18:.2f}" font-size="{Rr * .085:.2f}" fill="{INK2}" text-anchor="middle">Western Pacific</text>'
-           + f'<text x="{Rr + .2:.2f}" y="0" font-size="{Rr * .085:.2f}" fill="{INK2}" text-anchor="middle" transform="rotate(90 {Rr + .2:.2f} 0)">Maritime Continent</text>'
-           + f'<text x="{-Rr - .2:.2f}" y="0" font-size="{Rr * .085:.2f}" fill="{INK2}" text-anchor="middle" transform="rotate(-90 {-Rr - .2:.2f} 0)">W. Hemisphere, Africa</text>'
+           + "".join(f'<text x="{x * Rr:.2f}" y="{y * Rr:.2f}" font-size=".26" font-weight="600" fill="{INK2}" text-anchor="middle" dominant-baseline="middle">{p}</text>' for p, x, y in phase_pos)
+           + f'<text x="0" y="{Rr + .38:.2f}" font-size=".2" fill="{INK2}" text-anchor="middle">Indian Ocean</text>'
+           + f'<text x="0" y="{-Rr - .18:.2f}" font-size=".2" fill="{INK2}" text-anchor="middle">Western Pacific</text>'
+           + f'<text x="{Rr + .2:.2f}" y="0" font-size=".2" fill="{INK2}" text-anchor="middle" transform="rotate(90 {Rr + .2:.2f} 0)">Maritime Continent</text>'
+           + f'<text x="{-Rr - .2:.2f}" y="0" font-size=".2" fill="{INK2}" text-anchor="middle" transform="rotate(-90 {-Rr - .2:.2f} 0)">W. Hemisphere, Africa</text>'
            + "</svg>")
 
 # ---------------------------------------------------------------------------
@@ -761,7 +762,11 @@ svg.ch .xt{font-size:10px;fill:var(--ink2)}
 svg.ch .yl{font-size:10px;fill:var(--ink2);text-anchor:end}
 svg.ch .bl{font-size:11px;fill:var(--ink)}
 svg.ch .bv{font-size:11px;fill:var(--ink);font-weight:600}
-svg.mjo{max-width:250px;margin:0 auto}
+svg.mjo{width:100%;max-width:520px;height:auto}
+.mjo-wrap{display:grid;grid-template-columns:minmax(0,520px) minmax(0,22rem);gap:3rem;align-items:center}
+.mjo-read .big{font-size:2rem;font-weight:600;line-height:1.1;margin-bottom:.35rem}
+.mjo-read .note{margin:1rem 0;color:var(--ink2)}
+@media (max-width:760px){.mjo-wrap{grid-template-columns:1fr;gap:1.25rem}}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3rem}
 .rg{display:grid;grid-template-columns:7.5rem repeat(12,minmax(0,1fr));font-size:.75rem}
 .rg-h,.rg-r{display:contents}
@@ -978,7 +983,7 @@ page = f"""<!doctype html>
 <section id="tropics">
 <div class="sh"><h2>MJO and tropical rainfall</h2><p>The MJO's track over the last 40 days and last month's rainfall anomaly over the Maritime Continent and western Pacific. <a class="bglink" href="#bg-mjo">Background: how the MJO works</a></p></div>
 <div class="figs">
-<figure><h3>MJO, last 40 days</h3>{fig_mjo}<figcaption><b>{F()}</b> NOAA ROMI phase space; the track darkens toward {nice_date(mjo[-1]['date'])} (red dot), open circle = 40 days earlier. Inside the circle = weak. Now phase {mjo[-1]['phase']}, amplitude {mjo[-1]['amp']:.2f}. {SRC_("romi")}</figcaption></figure>
+<figure class="w3 mjo-fig"><h3>MJO, last 40 days</h3><div class="mjo-wrap">{fig_mjo}<div class="mjo-read"><p class="big">Phase {mjo[-1]['phase']}</p><p>Amplitude {mjo[-1]['amp']:.2f}, {"strong" if mjo[-1]['amp'] >= 1 else "weak"} ({nice_date(mjo[-1]['date'])})</p><p class="note">Phases run anticlockwise as the pulse moves east: Indian Ocean (2–3), Maritime Continent (4–5), western Pacific (6–7), then the western hemisphere and Africa (8, 1). Hover over or tap the track for any day's phase and amplitude.</p><figcaption><b>{F()}</b> NOAA ROMI phase space; the track darkens toward {nice_date(mjo[-1]['date'])} (red dot), open circle = 40 days earlier. Inside the circle = weak. {SRC_("romi")}</figcaption></div></div></figure>
 <figure class="map w3">{img("maps/convergence.png", "Map of rainfall anomalies over the Maritime Continent and tropical western Pacific")}<figcaption><b>{F()}</b> Rainfall anomaly for {esc(mlab(conv_m.get('month')))}, mm/day against the 1991–2020 mean for the month (2.5° grid). {SRC_("gpcp")}</figcaption></figure>
 </div>
 </section>
