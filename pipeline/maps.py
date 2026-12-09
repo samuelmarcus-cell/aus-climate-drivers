@@ -8,8 +8,7 @@ dashboard_data/maps.json:
 
   sst_indopacific.png   7-day mean SST anomaly, Indian and Pacific Oceans (NOAA OISST v2.1),
                         with the Niño 3.4 box, the two IOD poles and the Tasman and Coral Sea boxes
-  convergence.png       GPCP rainfall anomaly for the latest month with the SPCZ and ITCZ
-                        positions (latitude of maximum rainfall) against their 1991-2020 positions
+  convergence.png       GPCP rainfall anomaly over the tropical western Pacific, latest month
 
 Coastlines are traced from OISST's own land mask (0.25 degrees), so no map library is needed:
 matplotlib draws everything on a plain latitude-longitude grid.
@@ -176,7 +175,7 @@ meta["sst"] = {"start": week_start.isoformat(), "end": week_end.isoformat(), "bo
 
 
 # ---------------------------------------------------------------------------
-# 2. Convergence zones: GPCP rainfall anomaly and the latitude of maximum rainfall at each longitude
+# 2. Tropical rainfall: GPCP rainfall anomaly over the Maritime Continent and western Pacific
 # ---------------------------------------------------------------------------
 GP, GPL = "gpcp/precip.mon.mean.nc", "gpcp/precip.mon.ltm.1991-2020.nc"
 klat, klon = dap_coord(GP, "lat"), dap_coord(GP, "lon")
@@ -190,16 +189,6 @@ gl = dap_grid(GPL, "precip", [f"{mo - 1}:{mo - 1}", f"{k0}:{k1}", f"{l0}:{l1}"])
 zlat, zlon = klat[k0:k1 + 1], klon[l0:l1 + 1]
 
 
-def max_lat(field, la0, la1, lo0, lo1):
-    yi = (zlat >= la0) & (zlat <= la1)
-    xs = [x for x in zlon if lo0 <= x <= lo1]
-    ys = []
-    for x in xs:
-        col = field[yi, list(zlon).index(x)]
-        ys.append(np.nan if np.all(np.isnan(col)) else zlat[yi][np.nanargmax(col)])
-    return np.array(xs), np.array(ys)
-
-
 fig, ax = plt.subplots(figsize=(11, 4.6))
 an_levels = [-12, -8, -5, -3, -1.5, -0.5, 0.5, 1.5, 3, 5, 8, 12]
 an_cmap = ListedColormap(plt.get_cmap("BrBG")(np.linspace(0.04, 0.96, len(an_levels) + 1)))
@@ -207,29 +196,13 @@ pc = ax.pcolormesh(zlon, zlat, gp - gl, cmap=an_cmap, norm=BoundaryNorm(an_level
                    shading="nearest", zorder=1, rasterized=True)
 coast(ax, 90, 240, -36, 26, fill=False)
 frame(ax, 90, 240, -36, 26, 30, 10)
-lines = {}
-for name, (la0, la1, lo0, lo1) in {"SPCZ": (-30, 0, 155, 220), "ITCZ": (-25, 15, 110, 150)}.items():
-    xs, now = max_lat(gp, la0, la1, lo0, lo1)
-    _, nrm = max_lat(gl, la0, la1, lo0, lo1)
-    sm = lambda y: np.array([np.nanmean(y[max(0, i - 1):i + 2]) for i in range(len(y))])
-    lines_raw = (now, nrm)
-    now, nrm = sm(now), sm(nrm)
-    ax.plot(xs, nrm, color=INK, lw=1.1, ls=(0, (3, 2)), zorder=5)
-    ax.plot(xs, now, color=INK, lw=2.0, zorder=6)
-    ax.text(xs[-1] + 1.5, now[-1], name, fontsize=8, fontweight=600, color=INK, va="center", zorder=6,
-            bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none", alpha=0.85))
-    lines[name] = {"now": round(float(np.nanmean(lines_raw[0])), 1), "normal": round(float(np.nanmean(lines_raw[1])), 1)}
-from matplotlib.lines import Line2D
-ax.legend([Line2D([], [], color=INK, lw=2), Line2D([], [], color=INK, lw=1.1, ls=(0, (3, 2)))],
-          [f"Latitude of maximum rainfall, {ktime[nk - 1]:%B %Y}", f"1991–2020 {ktime[nk - 1]:%B} normal"],
-          loc="lower left", fontsize=7.5, frameon=True, framealpha=0.9, edgecolor="none", borderpad=0.5)
 cb = fig.colorbar(pc, ax=ax, orientation="horizontal", fraction=0.05, pad=0.1, aspect=50, shrink=0.5,
                   ticks=an_levels, anchor=(1.0, 0.5))
 cb.outline.set_linewidth(0.4)
 cb.ax.tick_params(labelsize=6.5, length=2)
 cb.set_label("Rainfall anomaly, mm/day (1991–2020 base)", fontsize=7.5, color=INK2)
 save(fig, "convergence")
-meta["convergence"] = {"month": ktime[nk - 1].strftime("%Y-%m"), "lines": lines,
+meta["convergence"] = {"month": ktime[nk - 1].strftime("%Y-%m"),
                        "source": "NOAA GPCP v2.3 monthly, 2.5°; anomaly against the 1991–2020 monthly mean"}
 
 with open(os.path.join(OUT, "maps.json"), "w") as f:

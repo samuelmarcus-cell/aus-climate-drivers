@@ -161,29 +161,5 @@ for y in (NOW.year, NOW.year - 1):
     except Exception as e:
         print("vortex wind skipped:", e)
 
-# ---------------------------------------------------------------------------
-# This week's satellite view of Australia (NASA GIBS, NOAA-20 VIIRS true colour; public domain)
-# ---------------------------------------------------------------------------
-GIBS = ("https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0"
-        "&LAYERS={layer}&STYLES=&CRS=EPSG:4326&BBOX=-45,110,-9,156&WIDTH=820&HEIGHT=720&FORMAT=image/jpeg&TIME={d}")
-# 46 degrees of longitude by 36 of latitude, drawn 820 x 720 so distances are about right at 27S (cos 27 = 0.89)
-for back in range(1, 6):
-    d = (NOW - dt.timedelta(days=back)).date().isoformat()
-    for layer in ("VIIRS_NOAA20_CorrectedReflectance_TrueColor", "VIIRS_NOAA21_CorrectedReflectance_TrueColor"):
-        try:
-            b = fetch(GIBS.format(layer=layer, d=d), binary=True)
-        except Exception:
-            continue
-        if b[:3] == b"\xff\xd8\xff" and len(b) > 60000:          # a real image, not GIBS's small blank tile
-            with open(os.path.join(OUT, "external", "satellite.jpg"), "wb") as f:
-                f.write(b)
-            out.setdefault("images", {})["satellite"] = {"file": "external/satellite.jpg", "url": GIBS.format(layer=layer, d=d),
-                                                         "page": "https://worldview.earthdata.nasa.gov/", "date": d,
-                                                         "what": f"{layer.split('_')[1]} VIIRS true colour, {d}"}
-            print("satellite image", d, layer)
-            break
-    if "satellite" in out.get("images", {}):
-        break
-
 with open(os.path.join(OUT, "outlooks.json"), "w") as f:
     json.dump(out, f, indent=1, ensure_ascii=False)

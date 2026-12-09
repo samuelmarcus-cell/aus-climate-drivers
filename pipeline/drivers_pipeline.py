@@ -19,7 +19,6 @@ Sources
   NOAA CPC : RONI and relative Nino3.4 (official ENSO indices), weekly OISST Nino indices, ONI, SOI, AAO (SAM)
   NOAA PSL : ERSSTv6 (monthly IOD/DMI, seas around Australia, tropical mean, relative-index scaling),
              OISST v2.1 daily (weekly IOD and weekly relative Nino3.4), real-time OMI (ROMI, for the MJO),
-             GPCP v2.3 monthly precipitation (SPCZ and ITCZ positions),
              PREC/L 0.5 deg land precipitation, GHCN-CAMS 0.5 deg land air temperature
 """
 import sys, os, re, json, math, datetime as dt, urllib.request
@@ -350,40 +349,6 @@ def region_masks(lat, lon):
 
 REGION_NAMES = list(region_masks(np.zeros(1), np.zeros(1)))
 
-# ---------------------------------------------------------------------------
-# 8a. Convergence zones from GPCP v2.3 monthly precipitation (2.5 deg, 1979-present)
-#     SPCZ latitude: latitude of maximum rainfall at each longitude, 155E-140W, 0-30S, averaged over
-#     longitude (the line-fit method reviewed by Brown et al. 2020, doi:10.1038/s43017-020-0078-2).
-#     Australian-sector ITCZ / monsoon trough: the same method over 110-150E, 25S-15N (an index made here).
-# ---------------------------------------------------------------------------
-GP = "gpcp/precip.mon.mean.nc"
-gplat, gplon, gptime = dap_coord(GP, "lat"), dap_coord(GP, "lon"), dap_coord(GP, "time")
-gpdates = pd.DatetimeIndex(days_since_1800(gptime))
-c0, c1 = idx_range(gplat, -31, 16)
-d0, d1 = idx_range(gplon, 108, 222)
-gl, gn = gplat[c0:c1 + 1], gplon[d0:d1 + 1]
-
-
-def zone_lat(g, latlo, lathi, lonlo, lonhi):
-    """Latitude of maximum rainfall at each longitude, averaged over the longitudes."""
-    yi = (gl >= latlo) & (gl <= lathi)
-    xi = (gn >= lonlo) & (gn <= lonhi)
-    m, lats = g[yi][:, xi], gl[yi]
-    ok = ~np.all(np.isnan(m), axis=0)
-    return float(np.mean(lats[np.argmax(np.where(np.isnan(m), -1, m), axis=0)][ok])) if ok.any() else np.nan
-
-
-zones = cached_series("gpcp_zones", GP, "precip", gpdates, 0, [f"{c0}:{c1}", f"{d0}:{d1}"],
-                      lambda g: {"spcz": zone_lat(g, -30, 0, 155, 220), "itcz": zone_lat(g, -25, 15, 110, 150)},
-                      chunk=120, refresh=REFRESH_MONTHS)
-spcz, itcz = zones["spcz"], zones["itcz"]
-spcz_a, itcz_a = monthly_anom(spcz), monthly_anom(itcz)
-for yr in (1983, 1998, 2016):   # sanity check: the SPCZ should sit well north of normal in extreme El Niño summers
-    print(f"SPCZ latitude anomaly Jan {yr}: {spcz_a[pd.Timestamp(f'{yr}-01-01')]:+.1f} deg")
-conv_rows = [{"date": d.strftime("%Y-%m-15"), "spcz_lat": rnd(spcz[d], 1), "spcz_anom": rnd(spcz_a[d], 1),
-              "itcz_lat": rnd(itcz[d], 1), "itcz_anom": rnd(itcz_a[d], 1)} for d in zones.index]
-write("convergence_zones", conv_rows, f"{THREDDS}{GP} (latitude in degrees, negative = south; anomaly vs 1991-2020 "
-      "monthly mean, positive = north of normal)")
 
 # seasonal totals; DJF labelled by the year of its January
 SEAS4 = {"DJF": [12, 1, 2], "MAM": [3, 4, 5], "JJA": [6, 7, 8], "SON": [9, 10, 11]}
@@ -551,13 +516,6 @@ tl_, _ = last(tpi_rows, "tpi_13yr")
 add("IPO", "IPO tripole index (12-month mean)", tp_["date"], float(np.nanmean([r["tpi"] for r in tpv[-12:]])), "°C",
     "Positive (warm) phase" if tl_["tpi_13yr"] > 0 else "Negative (cool) phase", None, "", "NOAA PSL ERSSTv6 (computed here)",
     f"13-year mean {tl_['tpi_13yr']:+.2f} °C to {tl_['date'][:4]}. ENSO's effect on Australia has been weaker in warm IPO phases")
-cz = [r for r in conv_rows if r["spcz_lat"] is not None]
-add("SPCZ", "SPCZ latitude (155°E–140°W)", cz[-1]["date"], cz[-1]["spcz_anom"], "° lat anomaly",
-    "North of normal" if cz[-1]["spcz_anom"] > 0 else "South of normal", cz[-4]["spcz_anom"], "3 months", "NOAA PSL GPCP v2.3 (computed here)",
-    f"Mean latitude {cz[-1]['spcz_lat']:.1f}°. El Niño shifts it north-east; extreme events can make it zonal")
-add("ITCZ", "ITCZ / monsoon trough latitude (110–150°E)", cz[-1]["date"], cz[-1]["itcz_anom"], "° lat anomaly",
-    "North of normal" if cz[-1]["itcz_anom"] > 0 else "South of normal", cz[-4]["itcz_anom"], "3 months", "NOAA PSL GPCP v2.3 (computed here)",
-    f"Mean latitude {cz[-1]['itcz_lat']:.1f}°. In the wet season this is the monsoon trough over northern Australia")
 write("status", status, "Latest rows of the other datasets in this pipeline")
 
 # ENSO event peaks by RONI: each season belongs to the event year starting in June

@@ -277,3 +277,6 @@ Caption type in secondary ink, max 80ch, 0.625rem below the figure; "Fig. n." in
 - **ENSO outlook chart**: observed RONI as an ink line (45% of the width), then one column per forecast season with each strength category drawn as a band over its RONI range, shaded by its NOAA CPC probability (fill-opacity 0.08 + 0.92 × p), percent printed where p ≥ 15.
 - **External NOAA CPC charts** are shown as published, at two per row, credited in the caption with a link to the source page.
 - **Tooltip**: `data-tip` on any cell or mark; an ink box (white 12px text) follows the pointer on mouse and pins on tap, replacing the browser title tooltip.
+
+- **All drivers together** (replaces the colour-strip matrix): one row per index, bars for monthly anomalies (warm up, cool down) on a shared 36-month axis, January hairlines, dashed Bureau thresholds where they exist, latest value at right. Rows in the same units share one scale, printed in the row label; no standardising.
+- **Sources**: every figure caption ends with a `.src` line linking each data source; diagrams say what they were drawn after. The "This week" table has a Source column.

@@ -109,7 +109,6 @@ comp = {r["key"]: r for r in load("rain_composites")}
 classes = {r["driver"]: r["class"] for r in load("current_classes")}
 seas = load("seas_monthly")
 ipo = load("ipo_tpi")
-conv = load("convergence_zones")
 
 
 def load_opt(name):
@@ -118,6 +117,34 @@ def load_opt(name):
 
 
 maps = load_opt("maps.json")
+
+# Every figure and table row names its source with a link (all checked to resolve).
+CPC = "https://www.cpc.ncep.noaa.gov"
+SRC = {
+    "oisst": ("NOAA OISST v2.1", "https://psl.noaa.gov/data/gridded/data.noaa.oisst.v2.highres.html"),
+    "ersst": ("NOAA ERSSTv6", "https://psl.noaa.gov/data/gridded/data.noaa.ersst.v6.html"),
+    "roni": ("NOAA CPC RONI", f"{CPC}/products/analysis_monitoring/enso/roni/"),
+    "rn34": ("NOAA CPC relative Niño 3.4", f"{CPC}/data/indices/Rnino34.ascii.txt"),
+    "wksst": ("NOAA CPC weekly Niño indices", f"{CPC}/data/indices/wksst9120.for"),
+    "soi": ("NOAA CPC SOI", f"{CPC}/data/indices/soi"),
+    "bomsoi": ("Bureau of Meteorology SOI", "https://www.bom.gov.au/climate/enso/soi/"),
+    "aao": ("NOAA CPC AAO (SAM) index", f"{CPC}/products/precip/CWlink/daily_ao_index/aao/aao.shtml"),
+    "romi": ("NOAA PSL ROMI", "https://psl.noaa.gov/mjo/mjoindex/"),
+    "gpcp": ("NOAA GPCP v2.3", "https://psl.noaa.gov/data/gridded/data.gpcp.html"),
+    "tpi": ("NOAA PSL IPO tripole index", "https://psl.noaa.gov/data/timeseries/IPOTPI/"),
+    "agcd": ("Bureau of Meteorology AGCD v1.0.3 via NCI", "https://thredds.nci.org.au/thredds/catalog/zv2/agcd/v1-0-3/catalog.html"),
+    "ozone": ("NASA Ozone Watch", "https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html"),
+    "cpcstrat": ("NOAA CPC polar stratosphere", f"{CPC}/products/stratosphere/polar/polar.shtml"),
+    "nmme": ("NOAA CPC NMME", f"{CPC}/products/NMME/current/plume.html"),
+    "cpcprob": ("NOAA CPC ENSO probabilities", f"{CPC}/products/analysis_monitoring/enso/roni/probabilities/"),
+    "cpcstr": ("NOAA CPC strength probabilities", f"{CPC}/products/analysis_monitoring/enso/roni/strengths/"),
+    "bomenso": ("Bureau of Meteorology", "https://www.bom.gov.au/climate/enso/"),
+}
+
+
+def SRC_(*keys, note=""):
+    links = ", ".join(f'<a href="{SRC[k][1]}">{SRC[k][0]}</a>' for k in keys)
+    return f'<span class="src">Source: {links}{note}.</span>'
 outl = load_opt("outlooks.json")
 
 n34 = status["Relative Niño 3.4, weekly"]
@@ -174,7 +201,6 @@ def series(rows, key, date="date"):
     return {r[date][:7]: r[key] for r in rows if r.get(key) is not None}
 
 
-THRESH = {"Relative Niño 3.4": 0.8, "Dipole Mode Index": 0.4}   # BoM event thresholds, marked in Fig. 1
 MATRIX = [   # group, label, {YYYY-MM: value}, decimals, unit
     ("ENSO", "Relative Niño 3.4", series(rn34_m, "rnino34"), 2, "°C"),
     ("ENSO", "SOI", series(soi_m, "soi"), 1, "std"),
@@ -203,38 +229,55 @@ def sd(vals):
     return math.sqrt(sum((v - mu) ** 2 for v in vals) / len(vals))
 
 
-ncol = len(MONTHS)
-mx = [f'<div class="mx" role="table" aria-label="Monthly anomalies of each driver over the last 36 months" '
-      f'style="grid-template-columns:var(--mxlab) repeat({ncol},minmax(0,1fr)) 6.5rem">']
-# header: years over the January column, then month initials
-mx.append('<div class="mx-h" role="row"><span role="columnheader"></span>')
-for k, mo in enumerate(MONTHS):
-    yr = mo[:4] if (mo.endswith("-01") or (k == 0 and int(mo[5:]) <= 9)) else ""
-    mid = f'<i class="mx-mid">{mo[:4]}</i>' if mo.endswith("-07") else ""
-    mx.append(f'<span class="mx-yr" role="columnheader">{yr}{mid}</span>')
-mx.append(f'<span class="mx-yr mx-now" role="columnheader">{month_name(last_month + "-15", "%b %Y")}</span></div>')
-mx.append('<div class="mx-h mx-mo" aria-hidden="true"><span></span>'
-          + "".join(f'<span>{"JFMAMJJASOND"[int(mo[5:]) - 1]}</span>' for mo in MONTHS) + "<span></span></div>")
-prev_group = None
-for group, label, s, nd, unit in MATRIX:
-    scale = 2.2 * sd(list(s.values()))          # colour saturates at 2.2 standard deviations
-    first = group != prev_group
-    prev_group = group
-    mx.append(f'<div class="mx-r{" mx-first" if first else ""}" role="row">'
-              f'<span class="mx-l" role="rowheader"><span class="mx-g">{esc(group) if first else ""}</span>{esc(label)}</span>')
-    for mo in MONTHS:
-        v = s.get(mo)
-        bg, _ = ramp(v, scale)
-        tip = f"{label}, {month_name(mo + '-15', '%b %Y')}: {fmt_signed(v, nd)} {unit}" if v is not None else f"{label}, {month_name(mo + '-15', '%b %Y')}: no data"
-        cls = "mx-c" + (" jan" if mo.endswith("-01") else "") + (" over" if v is not None and label in THRESH and abs(v) >= THRESH[label] else "")
-        mx.append(f'<span role="cell" class="{cls}" style="background:{bg}" data-tip="{esc(tip)}"></span>')
-    lm = max(s)
-    lv = s[lm]
-    mx.append(f'<span role="cell" class="mx-v" title="{esc(month_name(lm + "-15", "%b %Y"))}">'
-              f'<b style="color:{sign_text(lv)}">{fmt_signed(lv, nd)}</b><small>{esc(unit)}'
-              f'{"" if lm == last_month else " · " + month_name(lm + "-15", "%b")}</small></span></div>')
-mx.append("</div>")
-ramp_key = ("".join(f'<span style="background:{ramp(v, 1)[0]}"></span>' for v in [-1 + k / 10 for k in range(21)]))
+
+
+# All drivers together: one small chart per index, each in its own units, on one shared monthly axis.
+# Positive anomalies fill warm, negative cool; dashed lines mark the Bureau's event thresholds where they exist.
+ROW_INFO = {"Relative Niño 3.4": ("rn34", "ENSO", 0.8), "SOI": ("soi", "ENSO; negative = El Niño-like", None),
+            "Dipole Mode Index": ("ersst", "IOD", 0.4), "SE Indian Ocean SST": ("ersst", None, None),
+            "NW Australian seas SST": ("ersst", None, None), "Southern Annular Mode": ("aao", "SAM", None),
+            "Tasman Sea SST": ("ersst", None, None), "Coral Sea SST": ("ersst", None, None),
+            "Tropical-mean SST": ("ersst", "20°S–20°N", None), "IPO tripole index": ("ersst", "decadal", None)}
+UNIT_LIM = {}                                   # one scale per unit, so rows in the same units compare directly
+for _g, _l, _ser, _nd, _u in MATRIX:
+    _v = [abs(_ser[mo]) for mo in MONTHS if _ser.get(mo) is not None]
+    UNIT_LIM[_u] = max(UNIT_LIM.get(_u, 0), max(_v + [ROW_INFO.get(_l, (0, 0, 0))[2] or 0]))
+UNIT_LIM = {u: math.ceil(v * 2) / 2 for u, v in UNIT_LIM.items()}   # round up to the next 0.5
+stack = ['<div class="stk">']
+for group, label, ser, nd, unit in MATRIX:
+    src_k, sub, thr = ROW_INFO.get(label, ("ersst", None, None))
+    vals = [ser.get(mo) for mo in MONTHS]
+    got = [v for v in vals if v is not None]
+    lim = UNIT_LIM[unit]
+    W, H = 720, 60
+    X = lambda k: (k + 0.5) / len(MONTHS) * W
+    Y = lambda v: H / 2 - v / lim * (H / 2 - 2)
+    sv = [f'<svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" class="stk-svg" aria-hidden="true">']
+    for k, mo in enumerate(MONTHS):
+        if mo.endswith("-01"):
+            sv.append(f'<line x1="{k / len(MONTHS) * W:.1f}" x2="{k / len(MONTHS) * W:.1f}" y1="0" y2="{H}" class="jan"/>')
+    if thr:
+        for t in (thr, -thr):
+            sv.append(f'<line x1="0" x2="{W}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" class="thr"/>')
+    for k, v in enumerate(vals):
+        if v is None:
+            continue
+        y0, y1 = sorted((Y(0), Y(v)))
+        sv.append(f'<rect x="{X(k) - W / len(MONTHS) * .42:.1f}" y="{y0:.1f}" width="{W / len(MONTHS) * .84:.1f}" height="{max(y1 - y0, .6):.1f}" '
+                  f'fill="{RDBU[4] if v > 0 else RDBU[0]}"/>')
+    sv.append(f'<line x1="0" x2="{W}" y1="{Y(0):.1f}" y2="{Y(0):.1f}" class="z"/>')
+    for k, (mo, v) in enumerate(zip(MONTHS, vals)):
+        tip = f"{label}, {month_name(mo + '-15', '%b %Y')}: " + (f"{fmt_signed(v, nd)} {unit}" if v is not None else "no data")
+        sv.append(f'<rect x="{k / len(MONTHS) * W:.1f}" y="0" width="{W / len(MONTHS):.1f}" height="{H}" fill="transparent" data-tip="{esc(tip)}"/>')
+    sv.append("</svg>")
+    lm = max(ser)
+    lv = ser[lm]
+    stack.append(f'<div class="stk-row"><div class="stk-l"><b>{esc(label)}</b><span>{esc(unit)}, scale ±{UNIT_LIM[unit]:g}{" · " + esc(sub) if sub else ""}'
+                 f'{f" · dashed ±{thr}" if thr else ""}</span></div>{"".join(sv)}'
+                 f'<div class="stk-v"><b style="color:{sign_text(lv)}">{fmt_signed(lv, nd)}</b><span>{month_name(lm + "-15", "%b %Y")}</span></div></div>')
+stack.append('<div class="stk-row stk-ax"><div></div><div class="stk-years">'
+             + "".join(f'<span style="left:{k / len(MONTHS) * 100:.2f}%">{mo[:4]}</span>' for k, mo in enumerate(MONTHS) if mo.endswith("-01"))
+             + '</div><div></div></div></div>')
 
 
 # ---------------------------------------------------------------------------
@@ -418,7 +461,6 @@ def vortex_chart():
 
 
 fig_vortex, vortex_txt = vortex_chart()
-sat = outl.get("images", {}).get("satellite")
 
 fig_outlook = enso_outlook_chart()
 probs = outl.get("enso_probs", {})
@@ -499,8 +541,29 @@ if _bs:
                               "note": "Bureau of Meteorology monthly SOI; sustained values below −7 indicate El Niño"})
 
 GROUP_NAME = {"ENSO": "ENSO", "IOD": "Indian Ocean Dipole", "SAM": "Southern Annular Mode", "MJO": "Madden–Julian Oscillation",
-              "Seas": "Seas around Australia", "IPO": "Interdecadal Pacific Osc.", "SPCZ": "South Pacific Convergence Zone",
-              "ITCZ": "ITCZ / monsoon trough"}
+              "Seas": "Seas around Australia", "IPO": "Interdecadal Pacific Osc."}
+def row_src(r):
+    i = r["index"]
+    if r["driver"] == "MJO":
+        k = ["romi"]
+    elif i.startswith("RONI"):
+        k = ["roni"]
+    elif i.startswith("Traditional"):
+        k = ["wksst"]
+    elif "Bureau" in i:
+        k = ["bomsoi"]
+    elif i.startswith("SOI"):
+        k = ["soi"]
+    elif i.startswith("SAM"):
+        k = ["aao"]
+    elif "weekly" in i:
+        k = ["oisst"]
+    else:
+        k = ["ersst"]
+    computed = not any(x in k for x in ("roni", "wksst", "bomsoi", "soi", "aao", "romi"))
+    return ", ".join(f'<a href="{SRC[x][1]}">{SRC[x][0].replace("NOAA ", "")}</a>' for x in k) + (" (computed here)" if computed else "")
+
+
 trows = []
 for drv, rows in by_driver.items():
     for k, r in enumerate(rows):
@@ -520,10 +583,10 @@ for drv, rows in by_driver.items():
             f'<td class="d">{esc(nice_date(r["as_of"]) if r["as_of"][8:10] != "15" else month_name(r["as_of"], "%b %Y"))}</td>'
             f'<td class="st" style="color:{state_col}">{esc(r["state"])}</td>'
             f'<td class="num chg">{chg}</td>'
-            f'<td class="nt">{esc(r.get("note") or "")}</td></tr>')
+            f'<td class="nt">{esc(r.get("note") or "")}</td><td class="sc">{row_src(r)}</td></tr>')
 table_html = ('<table class="tw"><thead><tr><th scope="col">Driver</th><th scope="col">Index</th><th scope="col" class="num">Value</th>'
               '<th scope="col">Unit</th><th scope="col">For</th><th scope="col">State</th><th scope="col" class="num">Change</th>'
-              '<th scope="col">Threshold and notes</th></tr></thead><tbody>' + "".join(trows) + "</tbody></table>")
+              '<th scope="col">Threshold and notes</th><th scope="col">Source</th></tr></thead><tbody>' + "".join(trows) + "</tbody></table>")
 
 
 # ---------------------------------------------------------------------------
@@ -619,6 +682,7 @@ h1{font-size:2rem;line-height:1.15;letter-spacing:-.02em;max-width:22ch;text-wra
 .key .ramp span{flex:1}
 figcaption,.cap{font-size:.78125rem;color:var(--ink2);line-height:1.5;margin-top:.625rem;max-width:80ch}
 figcaption b,.cap b{color:var(--ink);font-weight:600}
+.src{display:block;margin-top:.25rem}
 figure{margin:0;min-width:0}
 .tw{width:100%;border-collapse:collapse;font-size:.8125rem}
 .tw th,.tw td{text-align:left;padding:.4375rem .75rem .4375rem 0;border-bottom:1px solid var(--grid);vertical-align:baseline}
@@ -629,6 +693,7 @@ figure{margin:0;min-width:0}
 .tw .num b{font-weight:600}
 .tw .u,.tw .d,.tw .per{color:var(--ink2);white-space:nowrap}
 .tw .nt{color:var(--ink2);max-width:46ch}
+.tw .sc{color:var(--ink2);font-size:.75rem;min-width:13rem}
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.5rem 2.5rem;margin-top:2.75rem}
 .figs .w2{grid-column:span 2}
 .figs h3{font-size:.875rem;margin-bottom:.5rem}
@@ -676,10 +741,24 @@ svg.ch .pv{font-size:9.5px;font-weight:600}
 .missing{color:var(--ink2);font-size:.8125rem;border:1px dashed var(--rule);padding:1rem}
 footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-top:1px solid var(--ink);display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:space-between;font-size:.75rem;color:var(--ink2)}
 .scrollx{overflow-x:auto}
+.stk{display:grid;grid-template-columns:15rem minmax(0,1fr) 6.5rem;row-gap:.25rem;min-width:44rem}
+.stk-row{display:contents}
+.stk-l{display:flex;flex-direction:column;justify-content:center;padding:.25rem 1rem 0 0;border-top:1px solid var(--grid)}
+.stk-l b{font-weight:600;font-size:.8125rem}.stk-l span{font-size:.6875rem;color:var(--ink2)}
+.stk-svg{width:100%;height:3.75rem;display:block;border-top:1px solid var(--grid)}
+.stk-svg .z{stroke:#8E959D;stroke-width:1;vector-effect:non-scaling-stroke}
+.stk-svg .thr{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke;opacity:.6}
+.stk-svg .jan{stroke:var(--grid);stroke-width:1;vector-effect:non-scaling-stroke}
+.stk-v{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding-top:.25rem;border-top:1px solid var(--grid)}
+.stk-v b{font-weight:600;font-size:.875rem}.stk-v span{font-size:.6875rem;color:var(--ink2)}
+.stk-ax>div{border:0}
+.stk-years{position:relative;height:1.25rem}
+.stk-years span{position:absolute;top:.125rem;font-size:.6875rem;font-weight:600;color:var(--ink2);padding-left:.2rem;border-left:1px solid var(--rule)}
 @media (max-width:1240px){.bar .when{display:none}}
 @media (max-width:1100px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.ref{grid-template-columns:1fr 1fr}.ref>div:first-child{grid-column:span 2}}
 @media (max-width:860px){
   :root{--lab:10rem;--mxlab:10.5rem}
+  .stk{grid-template-columns:9rem minmax(0,1fr) 5rem}
   .key span:last-child{display:none}
   .tw tbody th{width:8rem}
   .now-top,.two,.hist-note{grid-template-columns:1fr;gap:1.25rem}
@@ -706,6 +785,7 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
   .tw .d{grid-column:1}.tw .st{grid-column:2/-1;text-align:right}
   .tw .chg{grid-column:1/-1}
   .tw .nt{grid-column:1/-1;font-size:.75rem;max-width:none}
+  .tw .sc{grid-column:1/-1;max-width:none}
 
   h1{font-size:1.625rem}
 }
@@ -766,13 +846,9 @@ def ext_src(key):
 
 
 mp = maps or {}
-sst_m, rain_m, temp_m, conv_m = mp.get("sst", {}), mp.get("rain", {}), mp.get("temp", {}), mp.get("convergence", {})
+sst_m, conv_m = mp.get("sst", {}), mp.get("convergence", {})
 mlab = lambda ym, f="%B %Y": month_name(ym + "-15", f) if ym else ""
-lines_txt = ""
-if conv_m.get("lines"):
-    L_ = conv_m["lines"]
-    lines_txt = (f"Mean latitude this month: SPCZ {lat_label_txt(L_['SPCZ']['now'])} (normal {lat_label_txt(L_['SPCZ']['normal'])}), "
-                 f"ITCZ {lat_label_txt(L_['ITCZ']['now'])} (normal {lat_label_txt(L_['ITCZ']['normal'])}).")
+
 
 page = f"""<!doctype html>
 <html lang="en-AU">
@@ -795,9 +871,8 @@ page = f"""<!doctype html>
 <section id="now">
 <div class="now-top"><div><p class="reading"><b style="color:{sign_text(n34['value'])}">{fmt_signed(n34['value'], 2)} °C</b> relative Niño 3.4, week ending {nice_date(n34['as_of'])}<span>{fmt_signed(n34['change'], 2)} °C in four weeks · BoM El Niño threshold +0.8 °C</span></p><h1>{esc(head)}</h1></div><p class="lede">{esc(lede)}</p></div>
 <figure class="map wide"><div class="scrollx">{img("maps/sst_indopacific.png", "Map of sea surface temperature anomalies across the Indian and Pacific Oceans, with the Niño 3.4, IOD, Coral Sea and Tasman Sea boxes outlined")}</div>
-<figcaption><b>{F()}</b> Sea surface temperature anomaly, mean of {esc(nice_date(sst_m.get('start', n34['as_of'])))}–{esc(nice_date(sst_m.get('end', n34['as_of'])))}, against the 1991–2020 daily mean (NOAA OISST v2.1). Boxes: Niño 3.4 (ENSO), the IOD's west and east poles, the Coral and Tasman Seas, each labelled with its mean anomaly. These are traditional anomalies: the whole tropics is about {fmt_signed(status['Tropical mean SST (20°S–20°N)']['value'], 1)} °C above its 1991–2020 mean, which is why the relative index sits below the box value.</figcaption></figure>
+<figcaption><b>{F()}</b> Sea surface temperature anomaly, mean of {esc(nice_date(sst_m.get('start', n34['as_of'])))}–{esc(nice_date(sst_m.get('end', n34['as_of'])))}, against the 1991–2020 daily mean (NOAA OISST v2.1). Boxes: Niño 3.4 (ENSO), the IOD's west and east poles, the Coral and Tasman Seas, each labelled with its mean anomaly. These are traditional anomalies: the whole tropics is about {fmt_signed(status['Tropical mean SST (20°S–20°N)']['value'], 1)} °C above its 1991–2020 mean, which is why the relative index sits below the box value. {SRC_("oisst")}</figcaption></figure>
 
-{('<figure class="sat"><h3>Australia from space this week</h3>' + img(sat["file"], "Satellite true-colour image of Australia and surrounding seas, " + sat["date"]) + f'<figcaption><b>{F()}</b> Australia on {esc(nice_date(sat["date"]))}, NOAA-20 VIIRS true colour, from <a href="https://worldview.earthdata.nasa.gov/">NASA Worldview / GIBS</a> (public domain). Stripes of missing or bright data are gaps and sun-glint between satellite passes.</figcaption></figure>') if sat else ''}
 </section>
 
 <section id="week">
@@ -808,37 +883,37 @@ page = f"""<!doctype html>
 <section id="enso">
 <div class="sh"><h2>ENSO</h2><p>El Niño usually means a drier winter and spring in eastern Australia, warmer days and higher fire danger in the south-east. Its summer effect on rainfall is weaker and less consistent.</p></div>
 <div class="figs">
-<figure class="w2"><h3>How El Niño works</h3><div class="scrollx">{schematics.enso(classes['ENSO'])}</div><figcaption><b>{F()}</b> Schematic of the equatorial Pacific. Normally strong trade winds pile warm water in the west, where air rises; in El Niño the trades weaken, warm water spreads east, rising air follows it, and air sinks over Australia. The thermocline is the boundary between warm surface water and cold water below.</figcaption></figure>
-<figure><h3>Relative Niño 3.4, weekly</h3>{fig_enso}<figcaption><b>{F()}</b> Relative Niño 3.4 (red) and the traditional index (dashed), last 52 weeks, from NOAA OISST v2.1. Band: BoM's ±0.8 °C. The gap between the lines is the tropics-wide warming the relative index removes.</figcaption></figure>
-<figure class="w2"><h3>Outlook: NOAA's official ENSO forecast</h3><div class="scrollx toend">{fig_outlook or '<p class="missing">CPC outlook not available at the last update.</p>'}</div><figcaption><b>{F()}</b> Left: RONI, three-month means. Right: <a href="{esc(outl.get('enso_strengths', {}).get('url', '#'))}">NOAA CPC's strength probabilities</a> for each coming season: each band spans one strength category of RONI and is shaded by its chance (numbers are percent; hover or tap for detail). Grey band: neutral, ±0.5 °C. {esc(prob_line)}.</figcaption></figure>
-<figure><h3>Model forecasts (NMME)</h3>{ext("nmme_nino34", "NMME model forecasts of Niño 3.4 for the next months, one line per model")}<figcaption><b>{F()}</b> North American Multi-Model Ensemble Niño 3.4 forecasts, each model's ensemble mean, bias-corrected ({ext_src("nmme_nino34")}). These are <em>traditional</em> Niño 3.4 anomalies, so they run about 1 °C above the relative index; read the timing of the decline, not the level.</figcaption></figure>
-<figure class="w3"><h3>ENSO since 1950</h3><div class="scrollx toend">{fig_roni}</div><figcaption><b>{F()}</b> NOAA's Relative Oceanic Niño Index (RONI), three-month means, its official ENSO index since February 2026. Band: NOAA's ±0.5 °C. Strongest El Niño peaks: {esc(peak_list)} °C.</figcaption></figure>
+<figure class="w2"><h3>How El Niño works</h3><div class="scrollx">{schematics.enso(classes['ENSO'])}</div><figcaption><b>{F()}</b> Schematic of the equatorial Pacific. Normally strong trade winds pile warm water in the west, where air rises; in El Niño the trades weaken, warm water spreads east, rising air follows it, and air sinks over Australia. The thermocline is the boundary between warm surface water and cold water below. <span class="src">Diagram drawn for this page, after <a href="https://www.bom.gov.au/climate/enso/">the Bureau of Meteorology's ENSO explainer</a>.</span></figcaption></figure>
+<figure><h3>Relative Niño 3.4, weekly</h3>{fig_enso}<figcaption><b>{F()}</b> Relative Niño 3.4 (red) and the traditional index (dashed), last 52 weeks, from NOAA OISST v2.1. Band: BoM's ±0.8 °C. The gap between the lines is the tropics-wide warming the relative index removes. {SRC_("oisst", "rn34", note=": weekly index computed here, checked against CPC's monthly relative index")}</figcaption></figure>
+<figure class="w2"><h3>Outlook: NOAA's official ENSO forecast</h3><div class="scrollx toend">{fig_outlook or '<p class="missing">CPC outlook not available at the last update.</p>'}</div><figcaption><b>{F()}</b> Left: RONI, three-month means. Right: <a href="{esc(outl.get('enso_strengths', {}).get('url', '#'))}">NOAA CPC's strength probabilities</a> for each coming season: each band spans one strength category of RONI and is shaded by its chance (numbers are percent; hover or tap for detail). Grey band: neutral, ±0.5 °C. {esc(prob_line)}. {SRC_("cpcstr", "cpcprob", "roni")}</figcaption></figure>
+<figure><h3>Model forecasts (NMME)</h3>{ext("nmme_nino34", "NMME model forecasts of Niño 3.4 for the next months, one line per model")}<figcaption><b>{F()}</b> North American Multi-Model Ensemble Niño 3.4 forecasts, each model's ensemble mean, bias-corrected ({ext_src("nmme_nino34")}). These are <em>traditional</em> Niño 3.4 anomalies, so they run about 1 °C above the relative index; read the timing of the decline, not the level. {SRC_("nmme")}</figcaption></figure>
+<figure class="w3"><h3>ENSO since 1950</h3><div class="scrollx toend">{fig_roni}</div><figcaption><b>{F()}</b> NOAA's Relative Oceanic Niño Index (RONI), three-month means, its official ENSO index since February 2026. Band: NOAA's ±0.5 °C. Strongest El Niño peaks: {esc(peak_list)} °C. {SRC_("roni")}</figcaption></figure>
 </div>
 </section>
 
 <section id="iod">
 <div class="sh"><h2>Indian Ocean Dipole</h2><p>A positive IOD usually means less winter–spring rain across southern and central Australia. Events normally end as the monsoon arrives in December.</p></div>
 <div class="figs">
-<figure class="w2"><h3>How the IOD works</h3><div class="scrollx">{schematics.iod(classes['IOD'])}</div><figcaption><b>{F()}</b> Schematic of the equatorial Indian Ocean. In a positive IOD, cooler water off Sumatra and Java and warmer water in the west shift rising air westward, so less moisture reaches Australia; a negative IOD reverses this.</figcaption></figure>
-<figure><h3>Dipole Mode Index, weekly</h3>{fig_dmi}<figcaption><b>{F()}</b> DMI, last 52 weeks, OISST v2.1. Band: BoM's ±0.4 °C. {esc(dmiw['note'])}.</figcaption></figure>
+<figure class="w2"><h3>How the IOD works</h3><div class="scrollx">{schematics.iod(classes['IOD'])}</div><figcaption><b>{F()}</b> Schematic of the equatorial Indian Ocean. In a positive IOD, cooler water off Sumatra and Java and warmer water in the west shift rising air westward, so less moisture reaches Australia; a negative IOD reverses this. <span class="src">Diagram drawn for this page, after <a href="https://doi.org/10.1038/43854">Saji et al. 1999</a>.</span></figcaption></figure>
+<figure><h3>Dipole Mode Index, weekly</h3>{fig_dmi}<figcaption><b>{F()}</b> DMI, last 52 weeks, OISST v2.1. Band: BoM's ±0.4 °C. {esc(dmiw['note'])}. {SRC_("oisst", note=": index computed here")}</figcaption></figure>
 </div>
 </section>
 
 <section id="south">
 <div class="sh"><h2>Southern Ocean and the seas around Australia</h2><p>{esc(samr['note'])}. In spring–summer positive SAM brings more rain to the southern part of the mainland east coast and less to western Tasmania; in winter it means less rain in the far south-west and south-east.</p></div>
 <div class="figs">
-<figure class="w2"><h3>How SAM works</h3><div class="scrollx">{schematics.sam(classes['SAM'])}</div><figcaption><b>{F()}</b> Looking down on Antarctica: the belt of westerly winds (shaded ring, arrows) contracts toward Antarctica in positive SAM and expands toward Australia in negative SAM, bringing fronts and cold outbreaks further north.</figcaption></figure>
-<figure><h3>Southern Annular Mode, monthly</h3>{fig_sam}<figcaption><b>{F()}</b> NOAA CPC AAO index, last 36 months. El Niño tends to favour negative SAM in spring–summer; a strong late stratospheric vortex favours positive SAM (see Stratosphere).</figcaption></figure>
-<figure><h3>Seas around Australia</h3>{fig_sst}<figcaption><b>{F()}</b> Sea surface temperature anomalies for {month_name(by_driver['Seas'][0]['as_of'])}, °C against 1991–2020, ERSSTv6 box means (boxes on Fig. 1). Warm seas add moisture and raise the odds of heavy rain and marine heatwaves.</figcaption></figure>
+<figure class="w2"><h3>How SAM works</h3><div class="scrollx">{schematics.sam(classes['SAM'])}</div><figcaption><b>{F()}</b> Looking down on Antarctica: the belt of westerly winds (shaded ring, arrows) contracts toward Antarctica in positive SAM and expands toward Australia in negative SAM, bringing fronts and cold outbreaks further north. <span class="src">Diagram drawn for this page, after <a href="https://doi.org/10.1175/JCLI4134.1">Hendon et al. 2007</a>.</span></figcaption></figure>
+<figure><h3>Southern Annular Mode, monthly</h3>{fig_sam}<figcaption><b>{F()}</b> NOAA CPC AAO index, last 36 months. El Niño tends to favour negative SAM in spring–summer; a strong late stratospheric vortex favours positive SAM (see Stratosphere). {SRC_("aao")}</figcaption></figure>
+<figure><h3>Seas around Australia</h3>{fig_sst}<figcaption><b>{F()}</b> Sea surface temperature anomalies for {month_name(by_driver['Seas'][0]['as_of'])}, °C against 1991–2020, ERSSTv6 box means (boxes on Fig. 1). Warm seas add moisture and raise the odds of heavy rain and marine heatwaves. {SRC_("ersst", note=": box means computed here")}</figcaption></figure>
 </div>
 </section>
 
 <section id="tropics">
-<div class="sh"><h2>MJO and the tropical rain belts</h2><p>The MJO modulates tropical rain week to week; the SPCZ and the ITCZ / monsoon trough are where the tropical rain bands sit month to month.</p></div>
+<div class="sh"><h2>MJO and tropical rainfall</h2><p>The MJO modulates tropical rain week to week; the monthly rainfall map shows where El Niño has shifted the rain over the Maritime Continent and western Pacific.</p></div>
 <div class="figs">
-<figure class="w2"><h3>Where the MJO is</h3><div class="scrollx">{schematics.mjo(mjo[-1]['phase'], mjo[-1]['amp'])}</div><figcaption><b>{F()}</b> Schematic: the MJO is a pulse of cloud and rain that moves east along the equator over 30–60 days. Phases 5–6 (over and north of Australia) raise the chance of above-median weekly rain across northern Australia in summer; phases 8, 1 and 2 lower it.</figcaption></figure>
-<figure><h3>MJO, last 40 days</h3>{fig_mjo}<figcaption><b>{F()}</b> NOAA ROMI phase space; the track darkens toward {nice_date(mjo[-1]['date'])} (red dot), open circle = 40 days earlier. Inside the circle = weak. Now phase {mjo[-1]['phase']}, amplitude {mjo[-1]['amp']:.2f}.</figcaption></figure>
-<figure class="map w3">{img("maps/convergence.png", "Map of rainfall anomalies over the tropical western Pacific with the SPCZ and ITCZ positions drawn as lines")}<figcaption><b>{F()}</b> Rainfall anomaly for {esc(mlab(conv_m.get('month')))}, mm/day against 1991–2020 (NOAA GPCP v2.3, 2.5°). Lines: latitude of maximum rainfall at each longitude, this month (solid) and normal for the month (dashed), smoothed over 7.5° of longitude; the SPCZ over 155°E–140°W, the ITCZ / monsoon trough over 110–150°E. {esc(lines_txt)} El Niño pushes the SPCZ north-east; in extreme events it lies almost along the equator.</figcaption></figure>
+<figure class="w2"><h3>Where the MJO is</h3><div class="scrollx">{schematics.mjo(mjo[-1]['phase'], mjo[-1]['amp'])}</div><figcaption><b>{F()}</b> Schematic: the MJO is a pulse of cloud and rain that moves east along the equator over 30–60 days. Phases 5–6 (over and north of Australia) raise the chance of above-median weekly rain across northern Australia in summer; phases 8, 1 and 2 lower it. <span class="src">Diagram drawn for this page, after <a href="https://doi.org/10.1175/2008JCLI2595.1">Wheeler et al. 2009</a>.</span></figcaption></figure>
+<figure><h3>MJO, last 40 days</h3>{fig_mjo}<figcaption><b>{F()}</b> NOAA ROMI phase space; the track darkens toward {nice_date(mjo[-1]['date'])} (red dot), open circle = 40 days earlier. Inside the circle = weak. Now phase {mjo[-1]['phase']}, amplitude {mjo[-1]['amp']:.2f}. {SRC_("romi")}</figcaption></figure>
+<figure class="map w3">{img("maps/convergence.png", "Map of rainfall anomalies over the Maritime Continent and tropical western Pacific")}<figcaption><b>{F()}</b> Rainfall anomaly for {esc(mlab(conv_m.get('month')))}, mm/day against the 1991–2020 mean for the month (2.5° grid). El Niño moves rain east and north-east, away from Indonesia and northern Australia, toward the central Pacific. {SRC_("gpcp")}</figcaption></figure>
 </div>
 </section>
 
@@ -847,27 +922,26 @@ page = f"""<!doctype html>
 <div class="figs">
 <figure class="w3"><h3>How the vortex links to the surface</h3><div class="scrollx" style="max-width:52rem">{schematics.stratosphere()}</div><figcaption><b>{F()}</b> Schematic slice from the South Pole to the equator. Planetary waves rising from the troposphere (measured by the heat flux) slow and warm the vortex; its strength and break-up date then feed down to SAM over the following weeks (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>).</figcaption></figure>
 </div>
-<figure class="w3"><h3>Polar vortex strength</h3>{fig_vortex or '<p class="missing">The NASA Ozone Watch series was not available at the last update.</p>'}<figcaption><b>{F()}</b> Zonal-mean zonal wind at 60°S, 10 hPa (about 30 km), the standard measure of the vortex's strength, this year (blue; dashed = GEOS FP forecast) against the {esc(outl.get('vortex_u60_10', {}).get('climatology', '1979 onward'))} range: shading shows the minimum to maximum, 10th to 90th and 30th to 70th percentiles for each day; dashed grey = mean. {esc(vortex_txt)} Source: <a href="{esc(outl.get('vortex_u60_10', {}).get('page', '#'))}">NASA Ozone Watch</a> (MERRA-2, then GEOS FP).</figcaption></figure>
+<figure class="w3"><h3>Polar vortex strength</h3>{fig_vortex or '<p class="missing">The NASA Ozone Watch series was not available at the last update.</p>'}<figcaption><b>{F()}</b> Zonal-mean zonal wind at 60°S, 10 hPa (about 30 km), the standard measure of the vortex's strength, this year (blue; dashed = GEOS FP forecast) against the {esc(outl.get('vortex_u60_10', {}).get('climatology', '1979 onward'))} range: shading shows the minimum to maximum, 10th to 90th and 30th to 70th percentiles for each day; dashed grey = mean. {esc(vortex_txt)} Source: <a href="{esc(outl.get('vortex_u60_10', {}).get('page', '#'))}">NASA Ozone Watch</a> (MERRA-2, then GEOS FP). {SRC_("ozone")}</figcaption></figure>
 </div>
 <div class="two" style="margin-top:2.5rem;row-gap:2.5rem">
-<figure><h3>Polar vortex size</h3>{ext("vortex_area", "Chart of Southern Hemisphere polar vortex area this year against the historical range")}<figcaption><b>{F()}</b> Area of the vortex on the 450 K surface (about 18 km), this year (red) against the 1979-onward range ({ext_src("vortex_area")}, CFSv2 analysis). Above the shaded range late in spring = an unusually strong, long-lived vortex.</figcaption></figure>
-<figure><h3>Wave forcing</h3>{ext("heat_flux", "Chart of eddy heat flux at 100 hPa, 45–75°S, this year against the mean and range")}<figcaption><b>{F()}</b> Eddy heat flux v′T′ at 100 hPa, 45–75°S, 10-day mean ({ext_src("heat_flux")}). More negative = more wave energy entering the stratosphere and weakening the vortex.</figcaption></figure>
-<figure><h3>Polar stratospheric clouds</h3>{ext("psc_area", "Chart of the area cold enough for polar stratospheric clouds this year against the historical range")}<figcaption><b>{F()}</b> Area colder than −78 °C on the 450 K surface, where polar stratospheric clouds can form and drive ozone loss ({ext_src("psc_area")}).</figcaption></figure>
-<figure><h3>Ozone hole</h3>{ext("ozone_hole", "Chart of the Antarctic ozone hole area this year against the last ten years")}<figcaption><b>{F()}</b> Area with total ozone below 220 Dobson units, NOAA-20 OMPS ({ext_src("ozone_hole")}). Updated August to December.</figcaption></figure>
+<figure><h3>Polar vortex size</h3>{ext("vortex_area", "Chart of Southern Hemisphere polar vortex area this year against the historical range")}<figcaption><b>{F()}</b> Area of the vortex on the 450 K surface (about 18 km), this year (red) against the 1979-onward range ({ext_src("vortex_area")}, CFSv2 analysis). Above the shaded range late in spring = an unusually strong, long-lived vortex. {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
+<figure><h3>Wave forcing</h3>{ext("heat_flux", "Chart of eddy heat flux at 100 hPa, 45–75°S, this year against the mean and range")}<figcaption><b>{F()}</b> Eddy heat flux v′T′ at 100 hPa, 45–75°S, 10-day mean ({ext_src("heat_flux")}). More negative = more wave energy entering the stratosphere and weakening the vortex. {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
+<figure><h3>Polar stratospheric clouds</h3>{ext("psc_area", "Chart of the area cold enough for polar stratospheric clouds this year against the historical range")}<figcaption><b>{F()}</b> Area colder than −78 °C on the 450 K surface, where polar stratospheric clouds can form and drive ozone loss ({ext_src("psc_area")}). {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
+<figure><h3>Ozone hole</h3>{ext("ozone_hole", "Chart of the Antarctic ozone hole area this year against the last ten years")}<figcaption><b>{F()}</b> Area with total ozone below 220 Dobson units, NOAA-20 OMPS ({ext_src("ozone_hole")}). Updated August to December. {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
 </div>
 </section>
 
 <section id="decadal">
 <div class="sh"><h2>Interdecadal Pacific Oscillation</h2><p>{esc(by_driver['IPO'][0]['note'])}.</p></div>
-<figure><div class="scrollx toend">{fig_ipo}</div><figcaption><b>{F()}</b> Tripole index from ERSSTv6 (grey: monthly; black: centred 13-year mean, which stops 6½ years before the present).</figcaption></figure>
+<figure><div class="scrollx toend">{fig_ipo}</div><figcaption><b>{F()}</b> Tripole index from ERSSTv6 (grey: monthly; black: centred 13-year mean, which stops 6½ years before the present). {SRC_("ersst", "tpi", note=": tripole index computed here, checked against PSL's")}</figcaption></figure>
 </section>
 
 <section id="overview">
-<div class="sh"><h2>All drivers together</h2><p>Every index on one 36-month axis, to see how they move together.</p></div>
+<div class="sh"><h2>All drivers together</h2><p>Each index over the last 36 months, in its own units, on one time axis, to see how they moved together.</p></div>
 <figure>
-<div class="scrollx toend">{''.join(mx)}</div>
-<div class="key"><span>Below normal</span><span class="ramp" aria-hidden="true">{ramp_key}</span><span>Above normal</span><span>· colour saturates at 2.2 standard deviations of each index</span></div>
-<figcaption><b>{F()}</b> Each index's monthly anomaly over the 36 months to {last_lbl}, coloured by its own standard deviation so rows compare; right column: latest value in the index's units. All rows are temperatures (°C) except SOI and SAM (standardised). The SOI is negative during El Niño. Underlined cells are beyond BoM's event thresholds (Niño 3.4 ±0.8 °C, DMI ±0.4 °C); a hairline marks each January. Hover or tap a cell for its value.</figcaption>
+<div class="scrollx">{''.join(stack)}</div>
+<figcaption><b>{F()}</b> Monthly values to {last_lbl}; bars above the line are positive anomalies (red), below negative (blue). Rows in the same units share a scale (°C rows ±{UNIT_LIM.get('°C', 0):g} °C; SOI and SAM ±{UNIT_LIM.get('std', 0):g} standard deviations), so magnitudes compare within each unit. Dashed lines: the Bureau's event thresholds (Niño 3.4 ±0.8 °C, DMI ±0.4 °C). Anomalies against 1991–2020; SOI and SAM are standardised. Hover or tap a month for its value. {SRC_("rn34", "soi", "ersst", "aao", note=": SST indices computed here from ERSSTv6")}</figcaption>
 </figure>
 </section>
 
@@ -875,8 +949,8 @@ page = f"""<!doctype html>
 <div class="sh"><h2>What history says</h2><p>Seasonal rainfall 1950–2024 from the Bureau's AGCD (SAM from 1979), grouped by the state of two drivers. History, not a forecast: no two events play out the same.</p></div>
 <div class="hist-note"><p>ENSO states use NOAA's relative index (RONI ±0.8 °C). The outlined cell is this year's combination; n is the number of years, and † marks cells resting on fewer than five, drawn paler. Hover or tap a cell for its years.</p><p>Read the rows and columns together, not as separate effects. In spring ENSO and the IOD tend to occur together, and much of ENSO's effect on south-eastern Australia arrives through the Indian Ocean. Long-term drying in the south-west and south-east also sits inside these averages.</p></div>
 <div class="two">
-<figure><h3>South-eastern Australia, spring</h3><p class="ht-lead">{esc(hist_sentence('Southeastern Australia', 'SON', 'IOD', 'springs'))}</p>{hist_table('Southeastern Australia', 'SON', 'IOD', IOD_C)}<figcaption><b>{F()}</b> September–November rainfall, percent of the 1991–2020 mean, by ENSO and IOD state (Bureau of Meteorology AGCD, 1950–2024).</figcaption></figure>
-<figure><h3>Australia, summer</h3><p class="ht-lead">{esc(hist_sentence('Australia', 'DJF', 'SAM', 'summers'))}</p>{hist_table('Australia', 'DJF', 'SAM', SAM_C)}<figcaption><b>{F()}</b> December–February rainfall, percent of the 1991–2020 mean, by ENSO and SAM state (Bureau of Meteorology AGCD, 1979–2024).</figcaption></figure>
+<figure><h3>South-eastern Australia, spring</h3><p class="ht-lead">{esc(hist_sentence('Southeastern Australia', 'SON', 'IOD', 'springs'))}</p>{hist_table('Southeastern Australia', 'SON', 'IOD', IOD_C)}<figcaption><b>{F()}</b> September–November rainfall, percent of the 1991–2020 mean, by ENSO and IOD state (Bureau of Meteorology AGCD, 1950–2024). {SRC_("agcd", "roni", "ersst", note=": rainfall from AGCD; ENSO from RONI; IOD from ERSSTv6")}</figcaption></figure>
+<figure><h3>Australia, summer</h3><p class="ht-lead">{esc(hist_sentence('Australia', 'DJF', 'SAM', 'summers'))}</p>{hist_table('Australia', 'DJF', 'SAM', SAM_C)}<figcaption><b>{F()}</b> December–February rainfall, percent of the 1991–2020 mean, by ENSO and SAM state (Bureau of Meteorology AGCD, 1979–2024). {SRC_("agcd", "roni", "aao", note=": rainfall from AGCD; ENSO from RONI; SAM from CPC")}</figcaption></figure>
 </div>
 </section>
 
@@ -896,11 +970,10 @@ page = f"""<!doctype html>
 <li><b>SAM.</b> NOAA CPC Antarctic Oscillation index, monthly. Positive SAM brings more rain to the southern part of the mainland east coast and less to western Tasmania in spring–summer, and less rain to the far south-west and parts of the south-east in winter (<a href="https://doi.org/10.1175/JCLI4134.1">Hendon et al. 2007</a>).</li>
 <li><b>MJO.</b> NOAA's real-time OLR MJO index (ROMI), plotted with PC2 on x and −PC1 on y to match RMM phases (<a href="https://doi.org/10.1175/MWR-D-13-00301.1">Kiladis et al. 2014</a>). Impacts: <a href="https://doi.org/10.1175/2008JCLI2595.1">Wheeler et al. 2009</a>, <a href="https://doi.org/10.1175/JCLI-D-22-0357.1">Cowan et al. 2023</a>.</li>
 <li><b>IPO.</b> Tripole index: SST anomaly 10°S–10°N, 170°E–90°W minus the mean of 25–45°N, 140°E–145°W and 50–15°S, 150°E–160°W, from ERSSTv6 (<a href="https://doi.org/10.1007/s00382-015-2525-1">Henley et al. 2015</a>); a centred 13-year mean stands in for their Chebyshev filter.</li>
-<li><b>SPCZ and ITCZ.</b> Latitude of maximum GPCP v2.3 rainfall at each longitude, averaged over 155°E–140°W, 0–30°S (SPCZ; method reviewed by <a href="https://doi.org/10.1038/s43017-020-0078-2">Brown et al. 2020</a>) and over 110–150°E, 25°S–15°N (Australian-sector ITCZ / monsoon trough).</li>
 <li><b>Thresholds.</b> ENSO ±0.8 °C, IOD ±0.4 °C (BoM); SAM ±1 std monthly, ±0.5 seasonal (my choice). Anomalies use 1991–2020.</li>
-<li><b>Maps.</b> Drawn each week from NOAA OISST v2.1 (7-day mean SST anomaly) and GPCP v2.3 (convergence zones), against 1991–2020. Coastlines come from OISST's 0.25° land mask.</li>
+<li><b>Maps.</b> Drawn each week from NOAA OISST v2.1 (7-day mean SST anomaly) and GPCP v2.3 (tropical rainfall), against 1991–2020. Coastlines come from OISST's 0.25° land mask.</li>
 <li><b>History tables.</b> Seasonal rainfall from the Bureau of Meteorology's AGCD v1.0.3 (0.05°, sampled every 0.5°; CC BY-NC 4.0), 1950–2024, read from NCI's public THREDDS server. NCI's public copy is a fixed release ending in 2024. Regions approximate the Bureau's: Northern / Southern Australia split at 26°S; South-eastern = south of 33.5°S and east of 135.5°E; South-western = south-west of a line from 30°S, 115°E; Tasmania.</li>
-<li><b>Satellite image and vortex wind.</b> NASA GIBS (NOAA-20 VIIRS true colour) and NASA Ozone Watch (zonal-mean wind at 60°S, 10 hPa, MERRA-2 then GEOS FP).</li>
+<li><b>Vortex wind.</b> NASA Ozone Watch (zonal-mean wind at 60°S, 10 hPa, MERRA-2 then GEOS FP).</li>
 <li><b>Outlooks and stratosphere.</b> NOAA CPC's official ENSO probabilities and strength probabilities (RONI-based) are read from CPC's tables; the NMME plume and the stratosphere charts are NOAA CPC images, shown as published.</li>
 <li>All data files behind this page: <a href="data/">data/</a>. Every file carries the code that made it.</li>
 </ul></div>
@@ -909,14 +982,13 @@ page = f"""<!doctype html>
 <li>SAM is a monthly mean. It changes within days, so this week's value can differ (check BoM's daily index).</li>
 <li>The Bureau's own weekly driver indices (relative Niño 3.4, DMI, daily SAM) and its ACCESS-S outlooks are not shown: bom.gov.au refuses automated requests, and the long-range forecast grids on the Bureau's public FTP server stopped updating in 2017. The values here come from NOAA data and track the Bureau's closely. Its surface effect is mainly a spring one: weak spring vortices push SAM negative and raise the odds of hot, dry extremes in eastern Australia (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>). In winter the vortex mostly expands and contracts and usually has little surface effect, but the July–August 2024 warmings were followed by record negative daily SAM in early August (<a href="https://doi.org/10.1029/2025JD045089">Lim et al. 2025</a>). NASA's <a href="https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html">Ozone Watch</a> tracks the vortex with MERRA-2 and GEOS FP.</li>
 <li>The PDO itself is not shown: NOAA's copy here stopped in 2025. The IPO tripole index covers the same Pacific-wide decadal pattern, and is the form most used for Australia (<a href="https://doi.org/10.1007/s003820050284">Power et al. 1999</a>).</li>
-<li>The SPCZ and ITCZ positions are simple rainfall-maximum latitudes from 2.5° GPCP data, so month-to-month noise is large; the ITCZ index is defined here, not taken from the literature.</li>
 <li>Recent Australian rainfall and temperature are not shown: the Bureau's AGCD is the only source used for them here, and its public copy ends in 2024. For current conditions see the Bureau's <a href="https://www.bom.gov.au/climate/maps/">maps of recent conditions</a>.</li>
 <li>The composites are simple averages with no significance test, and ENSO and the IOD are not independent in spring (<a href="https://doi.org/10.1175/2011JCLI4129.1">Cai et al. 2011</a>).</li>
 </ul></div>
 </div>
 </section>
 </main>
-<footer><span>Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0; Troup SOI); NASA (GIBS imagery, Ozone Watch). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
+<footer><span>Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0; Troup SOI); NASA (Ozone Watch). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
 <div id="tip" hidden></div>
 <script>{TIP_JS}</script>
 </body>
