@@ -11,5 +11,4 @@ jobs:
     steps:
       - run: |
           F=ftp://ftp.bom.gov.au/anon/home/ncc/www
-          for n in 1 2 3; do echo "=== latest$n.ps"; curl -s --max-time 60 "$F/drought/colour/latest$n.ps" | strings | grep -iE "deficien|month|period|to [0-9]|[0-9]{1,2} [A-Z][a-z]+ 20" | head -12
-            curl -s --max-time 60 -o l.gif "$F/drought/colour/latest$n.gif"; file l.gif; done
+          for n in 1 2 3; do curl -s --max-time 60 -o l$n.gif "$F/drought/colour/latest$n.lr.gif"; echo "=== B64 latest$n $(wc -c < l$n.gif)"; base64 -w0 l$n.gif; echo; done
