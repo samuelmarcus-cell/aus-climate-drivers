@@ -21,9 +21,14 @@ def get(url, timeout=180, tries=4):
             time.sleep(15 * (k + 1))
 
 
+def _url(ds):
+    """A NOAA PSL dataset path, or a full OPeNDAP address on another server (e.g. NCI for AGCD)."""
+    return ds if ds.startswith("http") else THREDDS + ds
+
+
 def dap_coord(ds, name):
     """Read a 1-D coordinate (lat, lon, time, level) of an OPeNDAP dataset as numpy."""
-    txt = get(f"{THREDDS}{ds}.ascii?{name}")
+    txt = get(f"{_url(ds)}.ascii?{name}")
     body = txt.split("---------------------------------------------", 1)[1]
     nums = body.split("\n", 2)[2]
     return np.array([float(v) for v in re.split(r"[,\s]+", nums.strip()) if v])
@@ -32,7 +37,7 @@ def dap_coord(ds, name):
 def dap_grid(ds, var, slices):
     """Read var[slices] (a list of 'a:b' or 'a:s:b' index strings) through OPeNDAP ASCII."""
     q = "".join(f"[{s}]" for s in slices)
-    txt = get(f"{THREDDS}{ds}.ascii?{var}{q}", timeout=600)
+    txt = get(f"{_url(ds)}.ascii?{var}{q}", timeout=600)
     body = txt.split("---------------------------------------------", 1)[1]
     head = re.search(rf"{var}\.{var}((?:\[\d+\])+)", body)
     shape = [int(x) for x in re.findall(r"\[(\d+)\]", head.group(1))]

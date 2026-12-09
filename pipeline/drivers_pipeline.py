@@ -428,6 +428,53 @@ write("temp_recent", temp_recent, f"{THREDDS}{GT} (land 2 m air temperature; ano
 SEAS4 = {"DJF": [12, 1, 2], "MAM": [3, 4, 5], "JJA": [6, 7, 8], "SON": [9, 10, 11]}
 
 
+# ---------------------------------------------------------------------------
+# 8c. Bureau of Meteorology AGCD rainfall (v1.0.3, 0.05 degree, on NCI), 1950-2024, for the history tables
+# ---------------------------------------------------------------------------
+# AGCD is the Bureau's official gridded analysis. NCI's public copy is a fixed release that ends in
+# 2024, so the live maps and recent months stay on NOAA PREC/L; the history composites use AGCD.
+# Licence: CC BY-NC 4.0, Australian Bureau of Meteorology. Sampled every 10th point (0.5 degrees);
+# ocean cells (stored as 0 mm) are masked with the OISST land mask used for the maps.
+AGCD = "https://thredds.nci.org.au/thredds/dodsC/zv2/agcd/v1-0-3/precip/total/r005/01month/agcd_v1_precip_total_r005_monthly_{y}.nc"
+AGCD_LAST = 2024
+agcd_path = os.path.join(CACHE, "agcd_regions.csv")
+agcd = pd.read_csv(agcd_path, index_col=0, parse_dates=True, float_precision="round_trip") if os.path.exists(agcd_path) else None
+need = [y for y in range(1950, AGCD_LAST + 1) if agcd is None or not ((agcd.index.year == y).sum() == 12)]
+if need:
+    u0 = AGCD.format(y=need[0])
+    alat, alon = dap_coord(u0, "lat")[::10], dap_coord(u0, "lon")[::10]
+    lm = np.load(os.path.join(CACHE, "landmask_oisst_0p25.npz")) if os.path.exists(os.path.join(CACHE, "landmask_oisst_0p25.npz")) else None
+    if lm is None:
+        raise RuntimeError("run pipeline/maps.py once first: it writes the land mask AGCD needs")
+    yi = np.clip(np.searchsorted(lm["lat"], alat), 1, len(lm["lat"]) - 1)
+    xi = np.clip(np.searchsorted(lm["lon"], alon), 1, len(lm["lon"]) - 1)
+    L = lm["land"]
+    is_land = (L[yi - 1][:, xi - 1].astype(int) + L[yi][:, xi].astype(int) + L[yi - 1][:, xi].astype(int) + L[yi][:, xi - 1].astype(int)) >= 2
+    masks = region_masks(alat, alon)
+    rows = {}
+    for y in need:
+        g = dap_grid(AGCD.format(y=y), "precip", ["0:11", "0:10:690", "0:10:885"])
+        for k in range(12):
+            f = np.where(is_land, g[k], np.nan)
+            rows[pd.Timestamp(f"{y}-{k + 1:02d}-01")] = {n: float(area_mean(np.where(m, f, np.nan), alat)) for n, m in masks.items()}
+    new = pd.DataFrame.from_dict(rows, orient="index")
+    agcd = pd.concat([agcd, new]) if agcd is not None else new
+    agcd = agcd[~agcd.index.duplicated(keep="last")].sort_index()
+    agcd.to_csv(agcd_path)
+print(f"  agcd_regions: {len(need)} year(s) downloaded, {len(agcd)} months in cache")
+
+# How closely NOAA PREC/L (used for the live maps and recent months) follows AGCD, 1991-2020
+agcd_check = []
+for n in REGION_NAMES:
+    a = agcd[n][(agcd.index.year >= 1991) & (agcd.index.year <= 2020)]
+    b = reg_m[n].reindex(a.index)
+    ok = a.notna() & b.notna()
+    agcd_check.append({"region": n, "r_monthly": rnd(np.corrcoef(a[ok], b[ok])[0, 1], 3),
+                       "mean_ratio_noaa_to_agcd": rnd(b[ok].mean() / a[ok].mean(), 3)})
+    print(f"  PREC/L vs AGCD, {n}: r = {agcd_check[-1]['r_monthly']}, mean ratio {agcd_check[-1]['mean_ratio_noaa_to_agcd']}")
+write("agcd_check", agcd_check, f"{AGCD} (Bureau of Meteorology AGCD v1.0.3, CC BY-NC 4.0) vs {THREDDS}{PR}; monthly regional totals 1991-2020")
+
+
 def seasonal(series, how="sum"):
     df = series.to_frame("v")
     df["yr"] = df.index.year + (df.index.month == 12)
@@ -437,7 +484,7 @@ def seasonal(series, how="sum"):
     return out[g.count() == 3]                          # complete seasons only
 
 
-rain_sea = {n: seasonal(s) for n, s in reg_m.items()}
+rain_sea = {n: seasonal(agcd[n]) for n in REGION_NAMES}           # history: Bureau AGCD, 1950-2024
 oni_sea = roni_df[roni_df.season.isin(SEAS4)].set_index(["season", "year"])["roni"]   # ENSO state from RONI
 dmi_sea = seasonal(dmi, "mean")
 sam_sea = seasonal(sam_s, "mean")
@@ -483,7 +530,7 @@ for name, rs in rain_sea.items():
                                  "years": ", ".join(str(y) for y in yrs)})
 first_yr = {"IOD": int(min(y for (s, y) in states)), "SAM": 1979}
 write("rain_composites", comp,
-      f"{THREDDS}{PR} seasonal totals, classified by {U_RONI} (ENSO, ±{T_ENSO}), ERSSTv6 DMI (±{T_IOD} °C) "
+      f"Bureau of Meteorology AGCD v1.0.3 ({AGCD}, CC BY-NC 4.0), seasonal totals 1950-{AGCD_LAST}, classified by {U_RONI} (ENSO, ±{T_ENSO}), ERSSTv6 DMI (±{T_IOD} °C) "
       f"and {U_AAO} (SAM, ±{T_SAM}); rainfall % departure from the 1991-2020 seasonal mean; "
       f"'above median' = share of the years whose total beat the 1991-2020 median")
 

@@ -120,6 +120,12 @@ def load_opt(name):
 
 
 maps = load_opt("maps.json")
+try:
+    _ac = {r["region"]: r for r in load("agcd_check")}
+    agcd_sentence = ("over 1991–2020 their monthly regional totals correlate with AGCD at r = "
+                     + ", ".join(f"{_ac[k]['r_monthly']:.2f} ({k.replace(' Australia', '')})" for k in _ac) + ".")
+except Exception:
+    agcd_sentence = "the two are compared in data/agcd_check.json."
 outl = load_opt("outlooks.json")
 
 n34 = status["Relative Niño 3.4, weekly"]
@@ -374,6 +380,54 @@ def enso_outlook_chart():
     return "".join(o)
 
 
+
+
+# Polar vortex strength: daily zonal-mean wind at 60S, 10 hPa this year against the 1979-onward percentiles
+def vortex_chart():
+    v = outl.get("vortex_u60_10")
+    if not v:
+        return "", ""
+    rows = v["rows"]
+    W, H, L, Rm, T, B = 780, 240, 34, 6, 18, 22
+    vals = [x for r in rows for x in (r["min"], r["max"]) + ((r["u"],) if r["u"] is not None else ())]
+    ylo, yhi = math.floor(min(vals) / 20) * 20, math.ceil(max(vals) / 20) * 20
+    n = len(rows)
+    X = lambda i: L + i / (n - 1) * (W - L - Rm)
+    Y = lambda u: T + (yhi - u) / (yhi - ylo) * (H - T - B)
+    band = lambda a, b: ("M" + " L".join(f"{X(i):.1f} {Y(r[a]):.1f}" for i, r in enumerate(rows))
+                         + " L" + " L".join(f"{X(i):.1f} {Y(r[b]):.1f}" for i, r in reversed(list(enumerate(rows)))) + " Z")
+    o = [f'<svg viewBox="0 0 {W} {H}" role="img" class="ch" aria-label="Zonal-mean wind at 60 degrees south, 10 hPa, this year against the historical range">']
+    for t in range(ylo, yhi + 1, 20):
+        o.append(f'<line x1="{L}" x2="{W - Rm}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" class="{"zero" if t == 0 else "gl"}"/>'
+                 f'<text x="{L - 5}" y="{Y(t) + 3.5:.1f}" class="yt">{t}</text>')
+    o.append(f'<path d="{band("min", "max")}" fill="#F1F2F4"/><path d="{band("p10", "p90")}" fill="#E1E4E8"/>'
+             f'<path d="{band("p30", "p70")}" fill="#C9CED4"/>')
+    o.append('<path d="' + "M" + " L".join(f"{X(i):.1f} {Y(r['mean']):.1f}" for i, r in enumerate(rows)) + f'" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="3 3"/>')
+    for i, r in enumerate(rows):
+        d = dt.date.fromisoformat(r["date"])
+        if d.day == 1:
+            o.append(f'<line x1="{X(i):.1f}" x2="{X(i):.1f}" y1="{H - B}" y2="{H - B + 3}" class="tk"/>'
+                     f'<text x="{X(i) + 2:.1f}" y="{H - 6}" class="xt">{d:%b}</text>')
+    obs = [(i, r["u"]) for i, r in enumerate(rows) if r["u"] is not None and not r["fcst"]]
+    fc = [(i, r["u"]) for i, r in enumerate(rows) if r["u"] is not None and r["fcst"]]
+    if obs:
+        o.append('<path d="' + "M" + " L".join(f"{X(i):.1f} {Y(u):.1f}" for i, u in obs) + f'" fill="none" stroke="{COOL_T}" stroke-width="2"/>')
+        o.append(f'<circle cx="{X(obs[-1][0]):.1f}" cy="{Y(obs[-1][1]):.1f}" r="3" fill="{COOL_T}"/>')
+    if fc:
+        pts = ([obs[-1]] if obs else []) + fc
+        o.append('<path d="' + "M" + " L".join(f"{X(i):.1f} {Y(u):.1f}" for i, u in pts) + f'" fill="none" stroke="{COOL_T}" stroke-width="1.6" stroke-dasharray="4 3"/>')
+    jul = next((i for i, r in enumerate(rows) if r["date"][5:] == "07-01"), n // 2)
+    o.append(f'<text x="{X(jul):.1f}" y="{Y(0) - 5:.1f}" class="xt">westerly above 0, easterly below</text>')
+    o.append(f'<text x="{L - 5}" y="9" class="yl">m/s</text></svg>')
+    last = rows[obs[-1][0]] if obs else None
+    txt = (f"Latest analysis {nice_date(last['date'])}: {last['u']:+.1f} m/s against a {dt.date.fromisoformat(last['date']):%-d %B} mean of {last['mean']:+.1f} m/s"
+           + (" (easterly: the vortex has broken down for the season)" if last["u"] < 0 else "") + "." if last else "")
+    return "".join(o), txt
+
+
+fig_vortex, vortex_txt = vortex_chart()
+sat = outl.get("images", {}).get("satellite")
+
 fig_outlook = enso_outlook_chart()
 probs = outl.get("enso_probs", {})
 prob_line = ""
@@ -443,6 +497,15 @@ fig_mjo = (f'<svg viewBox="{-Rr - .55} {-Rr - .55} {2 * Rr + 1.1} {2 * Rr + 1.1}
 # ---------------------------------------------------------------------------
 # This week's table
 # ---------------------------------------------------------------------------
+# The Bureau's own monthly SOI (Troup), when the FTP read worked; BoM's El Niño / La Niña guide is about -7 / +7
+_bs = outl.get("bom_soi", {}).get("rows", [])
+if _bs:
+    _l, _p = _bs[-1], (_bs[-4] if len(_bs) >= 4 else None)
+    by_driver["ENSO"].append({"driver": "ENSO", "index": "SOI (Bureau, Troup)", "as_of": _l["date"], "value": _l["soi"],
+                              "units": "Troup", "state": "El Niño-like" if _l["soi"] <= -7 else "La Niña-like" if _l["soi"] >= 7 else "Neutral",
+                              "change": round(_l["soi"] - _p["soi"], 1) if _p else None, "change_period": "3 months",
+                              "note": "Bureau of Meteorology monthly SOI; sustained values below −7 indicate El Niño"})
+
 GROUP_NAME = {"ENSO": "ENSO", "IOD": "Indian Ocean Dipole", "SAM": "Southern Annular Mode", "MJO": "Madden–Julian Oscillation",
               "Seas": "Seas around Australia", "IPO": "Interdecadal Pacific Osc.", "SPCZ": "South Pacific Convergence Zone",
               "ITCZ": "ITCZ / monsoon trough"}
@@ -643,6 +706,7 @@ svg.mjo{max-width:250px;margin:0 auto}
 #tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:#fff;font-size:.75rem;line-height:1.35;padding:.375rem .5rem;max-width:20rem}
 figure.map img,figure img{display:block;width:100%;height:auto}
 figure.wide{margin-top:.5rem}
+.sat{max-width:52rem;margin-bottom:2.5rem}
 .maps4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem 3rem;max-width:68rem}
 .figs .w3{grid-column:1/-1}
 svg.sch{width:100%;height:auto;display:block;font-family:"Public Sans",system-ui,sans-serif}
@@ -819,6 +883,8 @@ page = f"""<!doctype html>
 <div class="figs">
 <figure class="w3"><h3>How the vortex links to the surface</h3><div class="scrollx" style="max-width:52rem">{schematics.stratosphere()}</div><figcaption><b>{F()}</b> Schematic slice from the South Pole to the equator. Planetary waves rising from the troposphere (measured by the heat flux) slow and warm the vortex; its strength and break-up date then feed down to SAM over the following weeks (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>).</figcaption></figure>
 </div>
+<figure class="w3"><h3>Polar vortex strength</h3>{fig_vortex or '<p class="missing">The NASA Ozone Watch series was not available at the last update.</p>'}<figcaption><b>{F()}</b> Zonal-mean zonal wind at 60°S, 10 hPa (about 30 km), the standard measure of the vortex's strength, this year (blue; dashed = GEOS FP forecast) against the {esc(outl.get('vortex_u60_10', {}).get('climatology', '1979 onward'))} range: shading shows the minimum to maximum, 10th to 90th and 30th to 70th percentiles for each day; dashed grey = mean. {esc(vortex_txt)} Source: <a href="{esc(outl.get('vortex_u60_10', {}).get('page', '#'))}">NASA Ozone Watch</a> (MERRA-2, then GEOS FP).</figcaption></figure>
+</div>
 <div class="two" style="margin-top:2.5rem;row-gap:2.5rem">
 <figure><h3>Polar vortex size</h3>{ext("vortex_area", "Chart of Southern Hemisphere polar vortex area this year against the historical range")}<figcaption><b>{F()}</b> Area of the vortex on the 450 K surface (about 18 km), this year (red) against the 1979-onward range ({ext_src("vortex_area")}, CFSv2 analysis). Above the shaded range late in spring = an unusually strong, long-lived vortex.</figcaption></figure>
 <figure><h3>Wave forcing</h3>{ext("heat_flux", "Chart of eddy heat flux at 100 hPa, 45–75°S, this year against the mean and range")}<figcaption><b>{F()}</b> Eddy heat flux v′T′ at 100 hPa, 45–75°S, 10-day mean ({ext_src("heat_flux")}). More negative = more wave energy entering the stratosphere and weakening the vortex.</figcaption></figure>
@@ -834,6 +900,7 @@ page = f"""<!doctype html>
 
 <section id="australia">
 <div class="sh"><h2>Rain and temperature</h2><p>Observed rainfall and temperature across Australia from NOAA gauge analyses, then the same by region over the last 12 months. Hover or tap a cell for totals.</p></div>
+{('<figure class="sat"><h3>From space this week</h3>' + img(sat["file"], "Satellite true-colour image of Australia and surrounding seas, " + sat["date"]) + f'<figcaption><b>{F()}</b> Australia on {esc(nice_date(sat["date"]))}, NOAA-20 VIIRS true colour, from <a href="https://worldview.earthdata.nasa.gov/">NASA Worldview / GIBS</a> (public domain). Stripes of missing or bright data are gaps and sun-glint between satellite passes.</figcaption></figure>') if sat else ''}
 <div class="maps4">
 <figure class="map">{img("maps/rain_aus_1m.png", "Map of Australian rainfall as a percent of the 1991–2020 mean, latest month")}</figure>
 <figure class="map">{img("maps/rain_aus_3m.png", "Map of Australian rainfall as a percent of the 1991–2020 mean, latest three months")}</figure>
@@ -857,11 +924,11 @@ page = f"""<!doctype html>
 </section>
 
 <section id="history">
-<div class="sh"><h2>What history says</h2><p>Seasonal rainfall since 1950 (SAM since 1979), grouped by the state of two drivers. History, not a forecast: no two events play out the same.</p></div>
+<div class="sh"><h2>What history says</h2><p>Seasonal rainfall 1950–2024 from the Bureau's AGCD (SAM from 1979), grouped by the state of two drivers. History, not a forecast: no two events play out the same.</p></div>
 <div class="hist-note"><p>ENSO states use NOAA's relative index (RONI ±0.8 °C). The outlined cell is this year's combination; n is the number of years, and † marks cells resting on fewer than five, drawn paler. Hover or tap a cell for its years.</p><p>Read the rows and columns together, not as separate effects. In spring ENSO and the IOD tend to occur together, and much of ENSO's effect on south-eastern Australia arrives through the Indian Ocean. Long-term drying in the south-west and south-east also sits inside these averages.</p></div>
 <div class="two">
-<figure><h3>South-eastern Australia, spring</h3><p class="ht-lead">{esc(hist_sentence('Southeastern Australia', 'SON', 'IOD', 'springs'))}</p>{hist_table('Southeastern Australia', 'SON', 'IOD', IOD_C)}<figcaption><b>{F()}</b> September–November rainfall, percent of the 1991–2020 mean, by ENSO and IOD state.</figcaption></figure>
-<figure><h3>Australia, summer</h3><p class="ht-lead">{esc(hist_sentence('Australia', 'DJF', 'SAM', 'summers'))}</p>{hist_table('Australia', 'DJF', 'SAM', SAM_C)}<figcaption><b>{F()}</b> December–February rainfall, percent of the 1991–2020 mean, by ENSO and SAM state.</figcaption></figure>
+<figure><h3>South-eastern Australia, spring</h3><p class="ht-lead">{esc(hist_sentence('Southeastern Australia', 'SON', 'IOD', 'springs'))}</p>{hist_table('Southeastern Australia', 'SON', 'IOD', IOD_C)}<figcaption><b>{F()}</b> September–November rainfall, percent of the 1991–2020 mean, by ENSO and IOD state (Bureau of Meteorology AGCD, 1950–2024).</figcaption></figure>
+<figure><h3>Australia, summer</h3><p class="ht-lead">{esc(hist_sentence('Australia', 'DJF', 'SAM', 'summers'))}</p>{hist_table('Australia', 'DJF', 'SAM', SAM_C)}<figcaption><b>{F()}</b> December–February rainfall, percent of the 1991–2020 mean, by ENSO and SAM state (Bureau of Meteorology AGCD, 1979–2024).</figcaption></figure>
 </div>
 </section>
 
@@ -884,22 +951,24 @@ page = f"""<!doctype html>
 <li><b>SPCZ and ITCZ.</b> Latitude of maximum GPCP v2.3 rainfall at each longitude, averaged over 155°E–140°W, 0–30°S (SPCZ; method reviewed by <a href="https://doi.org/10.1038/s43017-020-0078-2">Brown et al. 2020</a>) and over 110–150°E, 25°S–15°N (Australian-sector ITCZ / monsoon trough).</li>
 <li><b>Rainfall and temperature.</b> NOAA PREC/L 0.5° (<a href="https://doi.org/10.1175/1525-7541%282002%29003%3C0249:GLPAYM%3E2.0.CO;2">Chen et al. 2002</a>) and GHCN-CAMS 0.5° land analyses, over regions approximating BoM's. Anomalies use 1991–2020. Thresholds: ENSO ±0.8 °C, IOD ±0.4 °C (BoM); SAM ±1 std monthly, ±0.5 seasonal (my choice).</li>
 <li><b>Maps.</b> Drawn each week from NOAA OISST v2.1 (7-day mean SST anomaly), PREC/L and GHCN-CAMS (Australian rain and temperature; temperature climatology computed here) and GPCP v2.3 (convergence zones), all against 1991–2020. Coastlines come from OISST's 0.25° land mask.</li>
+<li><b>History tables.</b> Seasonal rainfall from the Bureau of Meteorology's AGCD v1.0.3 (0.05°, sampled every 0.5°; CC BY-NC 4.0), 1950–2024, read from NCI's public THREDDS server. NCI's copy is a fixed release ending in 2024, so the maps and the last 12 months use NOAA PREC/L; {agcd_sentence}</li>
+<li><b>Satellite image and vortex wind.</b> NASA GIBS (NOAA-20 VIIRS true colour) and NASA Ozone Watch (zonal-mean wind at 60°S, 10 hPa, MERRA-2 then GEOS FP).</li>
 <li><b>Outlooks and stratosphere.</b> NOAA CPC's official ENSO probabilities and strength probabilities (RONI-based) are read from CPC's tables; the NMME plume and the stratosphere charts are NOAA CPC images, shown as published.</li>
 <li>All data files behind this page: <a href="data/">data/</a>. Every file carries the code that made it.</li>
 </ul></div>
 <div><h3>Known gaps</h3><ul>
 <li>The subtropical ridge and atmospheric blocking (the blocking index at 140°E, <a href="https://doi.org/10.1175/MWR-D-13-00040.1">Pook et al. 2013</a>) are not shown. Their source, NOAA's NCEP/NCAR Reanalysis 1, ended on 17 March 2026 when NCEP replaced CDAS with CORe, and CORe is not yet on a server this pipeline can read.</li>
 <li>SAM is a monthly mean. It changes within days, so this week's value can differ (check BoM's daily index).</li>
-<li>The standard vortex-strength index (zonal wind at 60°S, 10 hPa) is not shown: NOAA PSL's reanalyses stopped in early 2026, and NASA Ozone Watch is not yet read by this pipeline. The stratosphere section uses NOAA CPC's vortex-area and heat-flux charts instead. Its surface effect is mainly a spring one: weak spring vortices push SAM negative and raise the odds of hot, dry extremes in eastern Australia (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>). In winter the vortex mostly expands and contracts and usually has little surface effect, but the July–August 2024 warmings were followed by record negative daily SAM in early August (<a href="https://doi.org/10.1029/2025JD045089">Lim et al. 2025</a>). NASA's <a href="https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html">Ozone Watch</a> tracks the vortex with MERRA-2 and GEOS FP.</li>
+<li>The Bureau's own weekly driver indices (relative Niño 3.4, DMI, daily SAM) and its ACCESS-S outlooks are not shown: bom.gov.au refuses automated requests, and the long-range forecast grids on the Bureau's public FTP server stopped updating in 2017. The values here come from NOAA data and track the Bureau's closely. Its surface effect is mainly a spring one: weak spring vortices push SAM negative and raise the odds of hot, dry extremes in eastern Australia (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>). In winter the vortex mostly expands and contracts and usually has little surface effect, but the July–August 2024 warmings were followed by record negative daily SAM in early August (<a href="https://doi.org/10.1029/2025JD045089">Lim et al. 2025</a>). NASA's <a href="https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html">Ozone Watch</a> tracks the vortex with MERRA-2 and GEOS FP.</li>
 <li>The PDO itself is not shown: NOAA's copy here stopped in 2025. The IPO tripole index covers the same Pacific-wide decadal pattern, and is the form most used for Australia (<a href="https://doi.org/10.1007/s003820050284">Power et al. 1999</a>).</li>
 <li>The SPCZ and ITCZ positions are simple rainfall-maximum latitudes from 2.5° GPCP data, so month-to-month noise is large; the ITCZ index is defined here, not taken from the literature.</li>
-<li>Rainfall and temperature are NOAA gauge analyses, not BoM's AGCD, and recent months rest on fewer stations. The Murray–Darling Basin and states are not separated.</li>
+<li>The maps and the last 12 months of rainfall and temperature are NOAA gauge analyses, not BoM's AGCD (whose public copy ends in 2024), and recent months rest on fewer stations. The Murray–Darling Basin and states are not separated.</li>
 <li>The composites are simple averages with no significance test, and ENSO and the IOD are not independent in spring (<a href="https://doi.org/10.1175/2011JCLI4129.1">Cai et al. 2011</a>).</li>
 </ul></div>
 </div>
 </section>
 </main>
-<footer><span>Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts) and NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3, PREC/L, GHCN-CAMS). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
+<footer><span>Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3, PREC/L, GHCN-CAMS); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0; Troup SOI); NASA (GIBS imagery, Ozone Watch). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
 <div id="tip" hidden></div>
 <script>{TIP_JS}</script>
 </body>

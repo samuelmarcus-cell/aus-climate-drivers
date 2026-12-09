@@ -28,6 +28,11 @@ Two more scripts run after the main pipeline:
   CPC's NMME plume and Southern Hemisphere stratosphere charts (polar vortex area, heat flux,
   polar stratospheric clouds, ozone hole), recording where each came from.
 
+The Bureau of Meteorology's AGCD rainfall (v1.0.3, CC BY-NC 4.0, read from NCI's public THREDDS server,
+1950–2024) is used for the history tables; NCI's copy ends in 2024, so maps and recent months use NOAA
+PREC/L. `outlooks.py` also reads the Bureau's monthly SOI from its public FTP server, NASA Ozone Watch's
+60°S, 10 hPa wind and a NASA GIBS satellite image.
+
 `site/schematics.py` draws the driver diagrams; `pipeline/dap.py` holds the OPeNDAP download helpers
 shared by the pipeline scripts.
 

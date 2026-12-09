@@ -108,5 +108,82 @@ image("ozone_hole", [f"/products/stratosphere/polar/gif_files/ozone_hole_{Y}_N20
                      f"/products/stratosphere/polar/gif_files/ozone_hole_{Y - 1}_N20.png"], polar,
       "Antarctic ozone hole area (total ozone below 220 DU), NOAA-20 OMPS")
 
+# ---------------------------------------------------------------------------
+# The Bureau of Meteorology's own monthly SOI (Troup method), from its public anonymous FTP server.
+# The file is an HTML page holding a plain table: year, then 12 monthly values.
+# ---------------------------------------------------------------------------
+def parse_bom_soi(text):
+    rows = []
+    for line in text.splitlines():
+        p = line.split()
+        if len(p) >= 2 and re.fullmatch(r"\d{4}", p[0]) and all(re.fullmatch(r"-?\d+(\.\d+)?", x) for x in p[1:13]):
+            for m, v in enumerate(p[1:13], 1):
+                rows.append({"date": f"{p[0]}-{m:02d}-15", "soi": float(v)})
+    return rows
+
+
+BOM_SOI = "ftp://ftp.bom.gov.au/anon/home/ncc/www/sco/soi/soiplaintext.html"
+try:
+    soi_rows = parse_bom_soi(fetch(BOM_SOI))
+    if len(soi_rows) > 100:
+        out["bom_soi"] = {"url": BOM_SOI, "rows": soi_rows[-48:]}
+        print("BoM SOI to", soi_rows[-1]["date"], soi_rows[-1]["soi"])
+except Exception as e:
+    print("BoM SOI skipped:", e)
+
+# ---------------------------------------------------------------------------
+# Polar vortex strength: zonal-mean zonal wind at 60S, 10 hPa (NASA Ozone Watch; MERRA-2, then GEOS FP)
+# The yearly file has each day's value with the 1979-(last year) percentiles for that day.
+# ---------------------------------------------------------------------------
+OZ = "https://ozonewatch.gsfc.nasa.gov/meteorology/figures/merra2/wind/u60s_10_{y}_merra2.txt"
+for y in (NOW.year, NOW.year - 1):
+    try:
+        txt = fetch(OZ.format(y=y))
+        head = {}
+        rows = []
+        for line in txt.splitlines():
+            if ":" in line and not line[:4].isdigit():
+                k, v = line.split(":", 1)
+                head[k.strip()] = v.strip()
+            elif line[:4].isdigit():
+                p = line.split()
+                vals = [float(x) for x in p[1:9]]
+                rows.append({"date": p[0], "u": None if vals[0] <= -9990 else vals[0], "min": vals[1], "p10": vals[2],
+                             "p30": vals[3], "mean": vals[4], "p70": vals[5], "p90": vals[6], "max": vals[7],
+                             "fcst": int(p[9]) if len(p) > 9 else 0})
+        if sum(r["u"] is not None for r in rows) < 30:
+            continue
+        out["vortex_u60_10"] = {"url": OZ.format(y=y), "page": "https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html",
+                                "source": head.get("Source", ""), "climatology": head.get("Climatology", ""), "rows": rows}
+        last = [r for r in rows if r["u"] is not None][-1]
+        print(f"vortex wind 60S 10 hPa: {last['date']} {last['u']} m/s (mean {last['mean']})")
+        break
+    except Exception as e:
+        print("vortex wind skipped:", e)
+
+# ---------------------------------------------------------------------------
+# This week's satellite view of Australia (NASA GIBS, NOAA-20 VIIRS true colour; public domain)
+# ---------------------------------------------------------------------------
+GIBS = ("https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0"
+        "&LAYERS={layer}&STYLES=&CRS=EPSG:4326&BBOX=-45,110,-9,156&WIDTH=820&HEIGHT=720&FORMAT=image/jpeg&TIME={d}")
+# 46 degrees of longitude by 36 of latitude, drawn 820 x 720 so distances are about right at 27S (cos 27 = 0.89)
+for back in range(1, 6):
+    d = (NOW - dt.timedelta(days=back)).date().isoformat()
+    for layer in ("VIIRS_NOAA20_CorrectedReflectance_TrueColor", "VIIRS_NOAA21_CorrectedReflectance_TrueColor"):
+        try:
+            b = fetch(GIBS.format(layer=layer, d=d), binary=True)
+        except Exception:
+            continue
+        if b[:3] == b"\xff\xd8\xff" and len(b) > 60000:          # a real image, not GIBS's small blank tile
+            with open(os.path.join(OUT, "external", "satellite.jpg"), "wb") as f:
+                f.write(b)
+            out.setdefault("images", {})["satellite"] = {"file": "external/satellite.jpg", "url": GIBS.format(layer=layer, d=d),
+                                                         "page": "https://worldview.earthdata.nasa.gov/", "date": d,
+                                                         "what": f"{layer.split('_')[1]} VIIRS true colour, {d}"}
+            print("satellite image", d, layer)
+            break
+    if "satellite" in out.get("images", {}):
+        break
+
 with open(os.path.join(OUT, "outlooks.json"), "w") as f:
     json.dump(out, f, indent=1, ensure_ascii=False)
