@@ -183,7 +183,6 @@ BOXES = {   # name: (lat south, lat north, lon west, lon east), degrees east 0-3
     "coral": (-25, -10, 147, 160), "tasman": (-45, -30, 150, 165), "nwaus": (-20, -10, 110, 130),
     "seind": (-35, -20, 100, 115),
     "tropics": (-20, 20, 0, 360), "n34": (-5, 5, 190, 240),                       # relative-index pieces
-    "tpi_r1": (25, 45, 140, 215), "tpi_r2": (-10, 10, 170, 270), "tpi_r3": (-50, -15, 150, 200),   # Henley et al. 2015
 }
 la0, la1 = idx_range(elat, -50, 46)
 elat_s = elat[la0:la1 + 1]
@@ -214,26 +213,6 @@ print("relative Nino3.4 vs CPC Rnino34: r = %.3f, mean abs diff = %.2f C" % (
 seas_rows = [{"date": d.strftime("%Y-%m-15"), **{k: rnd(seas[k][d]) for k in seas}} for d in sdates if d.year >= 1979]
 write("seas_monthly", seas_rows, f"{THREDDS}{E} (ERSSTv6 area means, anomalies vs 1991-2020; 'tropics' = 20S-20N mean)")
 
-# Interdecadal Pacific Oscillation, Tripole Index (Henley et al. 2015, doi:10.1007/s00382-015-2525-1):
-# TPI = SSTA(10S-10N, 170E-90W) - 0.5 x [SSTA(25-45N, 140E-145W) + SSTA(50-15S, 150E-160W)].
-# The IPO modulates how strongly ENSO affects Australia (Power et al. 1999, doi:10.1007/s003820050284).
-tpi = A["tpi_r2"] - 0.5 * (A["tpi_r1"] + A["tpi_r3"])
-# Henley et al. low-pass the TPI with a 13-year Chebyshev filter; a centred 13-year running mean is used here
-tpi_lp = tpi.rolling(156, center=True, min_periods=120).mean()
-try:   # compare with NOAA PSL's TPI (ERSSTv5, 1971-2000 base) to check the calculation
-    psl = []
-    for line in get("https://psl.noaa.gov/data/timeseries/IPOTPI/tpi.timeseries.ersstv5.data").splitlines()[1:]:
-        p = line.split()
-        if len(p) == 13 and p[0].isdigit():
-            psl += [(pd.Timestamp(f"{p[0]}-{m:02d}-01"), float(v)) for m, v in enumerate(p[1:], 1) if float(v) > -90]
-    pslser = pd.Series(dict(psl))
-    common = tpi.index.intersection(pslser.index)
-    print("TPI vs NOAA PSL TPI: r = %.3f" % np.corrcoef(tpi[common], pslser[common])[0, 1])
-except Exception as e:
-    print("TPI check skipped:", e)
-tpi_rows = [{"date": d.strftime("%Y-%m-15"), "tpi": rnd(tpi[d]), "tpi_13yr": rnd(tpi_lp[d])} for d in sdates]
-write("ipo_tpi", tpi_rows, f"{THREDDS}{E} (ERSSTv6; Henley et al. 2015 tripole index; anomalies vs 1991-2020; "
-      "tpi_13yr = centred 13-year running mean)")
 
 rn34_rows = [{"date": r["date"], "rnino34": r["rnino34"]} for r in rn34]
 write("rnino34_monthly", rn34_rows, U_RN34 + " (NOAA CPC monthly relative Nino3.4, ERSST)")
@@ -511,11 +490,6 @@ for k, lab in [("coral", "Coral Sea SST"), ("tasman", "Tasman Sea SST"), ("nwaus
     r2, _ = last(seas_rows, k)
     add("Seas", lab, r2["date"], r2[k], "°C anomaly", "Near normal" if abs(r2[k]) < 0.25 else "Warmer than normal" if r2[k] > 0 else "Cooler than normal",
         seas_rows[-4][k], "3 months", "NOAA PSL ERSSTv6 (computed here)")
-tp_, tpv = last(tpi_rows, "tpi")
-tl_, _ = last(tpi_rows, "tpi_13yr")
-add("IPO", "IPO tripole index (12-month mean)", tp_["date"], float(np.nanmean([r["tpi"] for r in tpv[-12:]])), "°C",
-    "Positive (warm) phase" if tl_["tpi_13yr"] > 0 else "Negative (cool) phase", None, "", "NOAA PSL ERSSTv6 (computed here)",
-    f"13-year mean {tl_['tpi_13yr']:+.2f} °C to {tl_['date'][:4]}. ENSO's effect on Australia has been weaker in warm IPO phases")
 write("status", status, "Latest rows of the other datasets in this pipeline")
 
 # ENSO event peaks by RONI: each season belongs to the event year starting in June

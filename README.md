@@ -1,9 +1,10 @@
 # Australian Climate Drivers
 
-A weekly one-page brief on the main climate drivers of Australian rainfall and temperature:
-ENSO, the Indian Ocean Dipole, the Southern Annular Mode, the MJO, the Interdecadal Pacific
-Oscillation, the SPCZ and ITCZ/monsoon trough, and sea surface temperatures around Australia. It also shows how seasonal rainfall
-has played out in past years when ENSO combined with the IOD or SAM.
+A weekly one-page brief on the main climate drivers of Australian rainfall and temperature, for
+climate scientists: ENSO (with NOAA's outlook), the Indian Ocean Dipole, the Southern Annular Mode,
+the MJO, the stratospheric polar vortex and sea surface temperatures around Australia. The page opens
+with a map of every driver and its latest value, then the indicators, then the detail for each
+driver; background (diagrams, evidence and how past seasons played out) sits in its own section.
 
 ## How it works
 
@@ -59,13 +60,12 @@ open _site/index.html
 
 | Driver | Index | Source |
 | --- | --- | --- |
-| ENSO | Relative Niño 3.4 (weekly, computed here from OISST v2.1); NOAA's RONI and monthly relative Niño 3.4; traditional Niño 3.4 and ONI for comparison; SOI | NOAA CPC, NOAA PSL |
+| ENSO | Relative Niño 3.4 (weekly, computed here from OISST v2.1); NOAA's RONI, monthly relative Niño 3.4 and official outlook; NMME plume; traditional Niño 3.4 for comparison; SOI (NOAA CPC and the Bureau's Troup SOI) | NOAA CPC, NOAA PSL, Bureau of Meteorology |
 | IOD | Dipole Mode Index, weekly (OISST v2.1) and monthly (ERSSTv6), computed here | NOAA PSL |
 | SAM | Antarctic Oscillation index, monthly | NOAA CPC |
 | MJO | Real-time OLR MJO index (ROMI), plotted in RMM convention (x = PC2, y = −PC1) | NOAA PSL |
-| IPO | Tripole index (Henley et al. 2015), computed here; centred 13-year mean for the decadal phase | ERSSTv6 |
-| SPCZ | Mean latitude of maximum rainfall, 155°E–140°W, 0–30°S | GPCP v2.3 |
-| ITCZ / monsoon trough | Mean latitude of maximum rainfall, 110–150°E, 25°S–15°N (index defined here) | GPCP v2.3 |
+| Polar vortex | Zonal-mean zonal wind at 60°S, 10 hPa, daily, with 1979-onward percentiles; NOAA CPC vortex, heat-flux, PSC and ozone-hole charts | NASA Ozone Watch, NOAA CPC |
+| Tropical rainfall | Monthly rainfall anomaly map, Maritime Continent and western Pacific | GPCP v2.3 |
 | Seas | Coral Sea, Tasman Sea, NW Australian seas, SE Indian Ocean, and the 20°S–20°N tropical mean | ERSSTv6 |
 | History rainfall | AGCD v1.0.3 seasonal totals, 1950–2024, over regions approximating BoM's | Bureau of Meteorology (NCI) |
 
@@ -83,9 +83,9 @@ OISST v2.1, so it can differ slightly from BoM's weekly value, which uses anothe
   them before declaring an event); SAM ±1 std (monthly) and ±0.5 (seasonal).
 * ERSSTv5 was retired by NOAA/NCEI in June 2026; the pipeline uses ERSSTv6.
 * Not included: the subtropical ridge and blocking (their source, NCEP/NCAR Reanalysis 1, ended on
-  17 March 2026 when NCEP replaced CDAS with CORe), the stratospheric polar vortex (no open current
-  source; NASA Ozone Watch has it, from MERRA-2 and GEOS FP), and the PDO itself (NOAA PSL's copy stopped in 2025; the IPO covers the same pattern).
-* Bureau of Meteorology data files refuse automated downloads, so BoM's own indices and AGCD rainfall
-  are not used.
+  17 March 2026 when NCEP replaced CDAS with CORe); recent Australian rainfall and temperature (the
+  Bureau's current analyses are not available to scripts, and only Bureau data is used for Australia).
+* bom.gov.au refuses automated requests; the Bureau's SOI comes from its public FTP server and AGCD
+  (to 2024) from NCI.
 * The rainfall composites are simple averages with no significance test. ENSO and the IOD are not
   independent in spring, and long-term trends sit inside the averages. They are history, not a forecast.
