@@ -39,12 +39,14 @@ Two more scripts run after the main pipeline:
   from OISST's own land mask, so no map library is needed.
 - `pipeline/outlooks.py` reads NOAA CPC's official ENSO probability tables (RONI-based), copies CPC's
   NMME plume and Southern Hemisphere stratosphere charts (polar vortex area, heat flux, polar
-  stratospheric clouds, ozone hole) and ECMWF's SEAS5 relative Niño 3.4 plume, and records where
-  each came from.
+  stratospheric clouds, ozone hole), CPC's MJO time–longitude charts (OLR and 200 hPa velocity
+  potential), ECMWF's SEAS5 relative Niño 3.4 plume and the Bureau's three-month rainfall and
+  maximum-temperature decile maps, and records where each came from. The Bureau's maps are tried
+  first from its anonymous FTP server, and from its website only where robots.txt allows.
 
 The Bureau of Meteorology's AGCD rainfall (v1.0.3, CC BY-NC 4.0, read from NCI's public THREDDS server,
 1950–2024) is used for the history tables; NCI's copy ends in 2024. Recent Australian rainfall and temperature
-are not shown, because the Bureau's current analyses are not available to scripts. `outlooks.py` also reads the Bureau's monthly SOI from its public FTP server and NASA Ozone Watch's
+appear only as the Bureau's own published maps. `outlooks.py` also reads the Bureau's monthly SOI from its public FTP server and NASA Ozone Watch's
 60°S, 10 hPa wind.
 
 If a source stops updating, the page flags the out-of-date values in the table and in a banner at the
@@ -87,7 +89,8 @@ open _site/index.html
 | ENSO | Relative Niño 3.4 (weekly, computed here from OISST v2.1); NOAA's RONI, monthly relative Niño 3.4 and official outlook; NMME and ECMWF SEAS5 plumes; traditional Niño 3.4 for comparison; SOI (NOAA CPC and the Bureau's Troup SOI) | NOAA CPC, NOAA PSL, ECMWF, Bureau of Meteorology |
 | IOD | Dipole Mode Index, weekly (OISST v2.1) and monthly (ERSSTv6), computed here | NOAA PSL |
 | SAM | Antarctic Oscillation index, monthly | NOAA CPC |
-| MJO | Real-time OLR MJO index (ROMI), plotted in RMM convention (x = PC2, y = −PC1) | NOAA PSL |
+| MJO | Real-time OLR MJO index (ROMI), plotted in RMM convention (x = PC2, y = −PC1); CPC time–longitude charts of OLR and 200 hPa velocity potential | NOAA PSL, NOAA CPC |
+| Australian conditions | Rainfall and mean maximum temperature deciles, last three months (maps as published) | Bureau of Meteorology |
 | Polar vortex | Zonal-mean zonal wind at 60°S, 10 hPa, daily, with 1979-onward percentiles; NOAA CPC vortex, heat-flux, PSC and ozone-hole charts | NASA Ozone Watch, NOAA CPC |
 | Tropical rainfall | Monthly rainfall anomaly map, Maritime Continent and western Pacific | GPCP v2.3 |
 | Seas | Coral Sea, Tasman Sea, NW Australian seas, SE Indian Ocean, and the 20°S–20°N tropical mean | ERSSTv6 |
@@ -126,6 +129,7 @@ charts it copies, keep their own terms:
 | --- | --- |
 | Bureau of Meteorology AGCD v1.0.3 (history tables and rainfall composites) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): non-commercial use, with attribution |
 | Bureau of Meteorology Troup SOI | [Bureau of Meteorology copyright](https://www.bom.gov.au/other/copyright.shtml) |
+| Bureau of Meteorology climate maps (three-month deciles) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Bureau of Meteorology, © Commonwealth of Australia ([copyright](https://www.bom.gov.au/copyright)) |
 | ECMWF SEAS5 Niño plume | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), © ECMWF ([terms](https://apps.ecmwf.int/datasets/licences/general/)) |
 | NOAA (CPC, PSL: OISST, ERSST, GPCP, ROMI, indices and charts) and NASA Ozone Watch | US Government works, public domain in the United States |
 | Public Sans (fonts) | [SIL Open Font License](https://github.com/uswds/public-sans/blob/develop/LICENSE.md) |

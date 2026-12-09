@@ -170,6 +170,63 @@ except Exception as e:
     print("BoM SOI skipped:", e)
 
 # ---------------------------------------------------------------------------
+# NOAA CPC MJO time-longitude (Hovmoller) charts, as published (US Government work, free to reuse)
+# ---------------------------------------------------------------------------
+mjo_page = f"{CPC}/products/precip/CWlink/MJO/mjo.shtml"
+image("olr_hov", ["/products/intraseasonal/olr_hov_last180days_2.gif"], mjo_page,
+      "Time-longitude section of OLR anomalies, 5S-5N, last 180 days (NOAA CPC)")
+image("vp200_hov", ["/products/intraseasonal/tlon_vpot_web_2.gif"], mjo_page,
+      "Time-longitude section of 200-hPa velocity potential anomalies, 5S-5N (NOAA CPC)")
+
+
+# ---------------------------------------------------------------------------
+# Bureau of Meteorology three-month rainfall and maximum-temperature decile maps (CC BY 4.0).
+# Tried first on the Bureau's anonymous FTP server (meant for automated access, as for the SOI above),
+# then on its website, but only where the website's robots.txt allows it.
+# ---------------------------------------------------------------------------
+import urllib.robotparser
+_robots = urllib.robotparser.RobotFileParser("https://www.bom.gov.au/robots.txt")
+try:
+    _robots.read()
+except Exception as e:
+    print("BoM robots.txt unreadable, web route skipped:", e)
+    _robots = None
+UA = "aus-climate-drivers (github.com/samuelmarcus-cell/aus-climate-drivers)"
+
+
+def bom_image(key, sub, page_url, what):
+    """sub: path below ncc/www/awap/, e.g. rainfall/decile/3month/colour/latest.gif"""
+    tries = [f"ftp://ftp.bom.gov.au/anon/home/ncc/www/awap/{sub}"]
+    web = f"https://www.bom.gov.au/web03/ncc/www/awap/{sub}"
+    if _robots is not None and _robots.can_fetch(UA, web):
+        tries.append(web)
+    else:
+        print("BoM web route not allowed by robots.txt for", web)
+    for url in tries:
+        try:
+            req = url if url.startswith("ftp") else urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                b = r.read()
+            if not (b.startswith(b"GIF8") or b.startswith(b"\x89PNG")):
+                print("BoM", key, "from", url, "was not an image")
+                continue
+            fn = key + (".png" if b.startswith(b"\x89PNG") else ".gif")
+            with open(os.path.join(OUT, "external", fn), "wb") as f:
+                f.write(b)
+            out.setdefault("images", {})[key] = {"file": f"external/{fn}", "url": url, "page": page_url, "what": what}
+            print("image", key, "from", url)
+            return
+        except Exception as e:
+            print("BoM", key, "from", url, "failed:", e)
+    print("image", key, "not available")
+
+
+bom_image("bom_rain_dec3", "rainfall/decile/3month/colour/latest.gif", "https://www.bom.gov.au/climate/maps/rainfall/",
+          "Bureau of Meteorology rainfall deciles for the last three months, Australia")
+bom_image("bom_tmax_dec3", "temperature/maxave/decile/3month/colour/latest.gif", "https://www.bom.gov.au/climate/maps/",
+          "Bureau of Meteorology mean maximum temperature deciles for the last three months, Australia")
+
+# ---------------------------------------------------------------------------
 # Polar vortex strength: zonal-mean zonal wind at 60S, 10 hPa (NASA Ozone Watch; MERRA-2, then GEOS FP)
 # The yearly file has each day's value with the 1979-(last year) percentiles for that day.
 # ---------------------------------------------------------------------------
