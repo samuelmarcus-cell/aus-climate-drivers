@@ -167,7 +167,7 @@
       "warm-text": {
         "role": "primary",
         "displayName": "Warm Text",
-        "canonical": "#A3202D",
+        "canonical": "#9A2E1C",
         "oklch": "oklch(46.9% 0.166 21.8)",
         "tonalRamp": [
           "#230000",
@@ -183,7 +183,7 @@
       "cool-text": {
         "role": "primary",
         "displayName": "Cool Text",
-        "canonical": "#1C5494",
+        "canonical": "#1F4E8C",
         "oklch": "oklch(44.5% 0.120 254.5)",
         "tonalRamp": [
           "#000A24",
@@ -199,72 +199,72 @@
       "rdbu-cool-deep": {
         "role": "primary",
         "displayName": "RdBu Cool Deep",
-        "canonical": "#2166AC",
+        "canonical": "#253073",
         "oklch": "oklch(50.5% 0.130 252.4)",
         "tonalRamp": [
-          "#2166AC",
-          "#92C5DE",
-          "#F7F7F7",
-          "#F4A582",
-          "#B2182B"
+          "#253073",
+          "#4B94BA",
+          "#F1ECEB",
+          "#C66B4D",
+          "#630E23"
         ],
-        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+        "note": "Defined scale: cmocean balance (Thyng et al. 2016), linearly interpolated between these five stops."
       },
       "rdbu-cool-light": {
         "role": "primary",
         "displayName": "RdBu Cool Light",
-        "canonical": "#92C5DE",
+        "canonical": "#4B94BA",
         "oklch": "oklch(79.6% 0.064 229.7)",
         "tonalRamp": [
-          "#2166AC",
-          "#92C5DE",
-          "#F7F7F7",
-          "#F4A582",
-          "#B2182B"
+          "#253073",
+          "#4B94BA",
+          "#F1ECEB",
+          "#C66B4D",
+          "#630E23"
         ],
-        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+        "note": "Defined scale: cmocean balance (Thyng et al. 2016), linearly interpolated between these five stops."
       },
       "rdbu-neutral": {
         "role": "primary",
         "displayName": "RdBu Neutral",
-        "canonical": "#F7F7F7",
+        "canonical": "#F1ECEB",
         "oklch": "oklch(97.6% 0.000 89.9)",
         "tonalRamp": [
-          "#2166AC",
-          "#92C5DE",
-          "#F7F7F7",
-          "#F4A582",
-          "#B2182B"
+          "#253073",
+          "#4B94BA",
+          "#F1ECEB",
+          "#C66B4D",
+          "#630E23"
         ],
-        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+        "note": "Defined scale: cmocean balance (Thyng et al. 2016), linearly interpolated between these five stops."
       },
       "rdbu-warm-light": {
         "role": "primary",
         "displayName": "RdBu Warm Light",
-        "canonical": "#F4A582",
+        "canonical": "#C66B4D",
         "oklch": "oklch(79.1% 0.106 44.7)",
         "tonalRamp": [
-          "#2166AC",
-          "#92C5DE",
-          "#F7F7F7",
-          "#F4A582",
-          "#B2182B"
+          "#253073",
+          "#4B94BA",
+          "#F1ECEB",
+          "#C66B4D",
+          "#630E23"
         ],
-        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+        "note": "Defined scale: cmocean balance (Thyng et al. 2016), linearly interpolated between these five stops."
       },
       "rdbu-warm-deep": {
         "role": "primary",
         "displayName": "RdBu Warm Deep",
-        "canonical": "#B2182B",
+        "canonical": "#630E23",
         "oklch": "oklch(49.2% 0.185 22.4)",
         "tonalRamp": [
-          "#2166AC",
-          "#92C5DE",
-          "#F7F7F7",
-          "#F4A582",
-          "#B2182B"
+          "#253073",
+          "#4B94BA",
+          "#F1ECEB",
+          "#C66B4D",
+          "#630E23"
         ],
-        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+        "note": "Defined scale: cmocean balance (Thyng et al. 2016), linearly interpolated between these five stops."
       },
       "brbg-dry-deep": {
         "role": "secondary",
@@ -401,11 +401,11 @@
       {
         "name": "rdbu",
         "stops": [
-          "#2166AC",
-          "#92C5DE",
-          "#F7F7F7",
-          "#F4A582",
-          "#B2182B"
+          "#253073",
+          "#4B94BA",
+          "#F1ECEB",
+          "#C66B4D",
+          "#630E23"
         ],
         "use": "Every anomaly except rainfall. Strip matrix rows saturate at 2.2 SD of each index; temperature grid at ±2.5 °C."
       },
@@ -446,7 +446,7 @@
       },
       {
         "name": "focus",
-        "value": "2px solid #1C5494, offset 2px",
+        "value": "2px solid #1F4E8C, offset 2px",
         "purpose": "Keyboard focus on links and summaries."
       },
       {
@@ -474,7 +474,7 @@
       "refersTo": "top-bar",
       "description": "Sticky title, data date and section links over a hairline.",
       "html": "<header class=\"ds-bar\"><b>Australian climate drivers</b><span class=\"ds-when\">Observed, data to 6 Dec 2026</span><nav><a href=\"#\">This week</a><a href=\"#\">Detail</a><a href=\"#\">History</a></nav></header>",
-      "css": ".ds-bar{display:flex;align-items:center;gap:1.5rem;height:2.75rem;padding:0 1.5rem;background:rgba(255,255,255,.96);border-bottom:1px solid #D5D8DC;font:400 14px/1.5 \"Public Sans\",system-ui,sans-serif;color:#14171A} .ds-bar b{font-weight:600} .ds-when{color:#50565E} .ds-bar nav{margin-left:auto;display:flex;gap:1.25rem} .ds-bar nav a{color:#50565E;text-decoration:none} .ds-bar nav a:hover{color:#14171A} .ds-bar nav a:focus-visible{outline:2px solid #1C5494;outline-offset:2px}"
+      "css": ".ds-bar{display:flex;align-items:center;gap:1.5rem;height:2.75rem;padding:0 1.5rem;background:rgba(255,255,255,.96);border-bottom:1px solid #D5D8DC;font:400 14px/1.5 \"Public Sans\",system-ui,sans-serif;color:#14171A} .ds-bar b{font-weight:600} .ds-when{color:#50565E} .ds-bar nav{margin-left:auto;display:flex;gap:1.25rem} .ds-bar nav a{color:#50565E;text-decoration:none} .ds-bar nav a:hover{color:#14171A} .ds-bar nav a:focus-visible{outline:2px solid #1F4E8C;outline-offset:2px}"
     },
     {
       "name": "Text Link",
@@ -482,15 +482,15 @@
       "refersTo": "link",
       "description": "Ink link with a 1px grey underline that darkens on hover.",
       "html": "<p class=\"ds-p\">Method after <a class=\"ds-link\" href=\"#\">L'Heureux et al. 2024</a>.</p>",
-      "css": ".ds-p{font:400 14px/1.5 \"Public Sans\",system-ui,sans-serif;color:#14171A} .ds-link{color:inherit;text-decoration:underline;text-decoration-color:#AEB3B9;text-underline-offset:.18em;text-decoration-thickness:1px} .ds-link:hover{text-decoration-color:#14171A} .ds-link:focus-visible{outline:2px solid #1C5494;outline-offset:2px;border-radius:1px}"
+      "css": ".ds-p{font:400 14px/1.5 \"Public Sans\",system-ui,sans-serif;color:#14171A} .ds-link{color:inherit;text-decoration:underline;text-decoration-color:#AEB3B9;text-underline-offset:.18em;text-decoration-thickness:1px} .ds-link:hover{text-decoration-color:#14171A} .ds-link:focus-visible{outline:2px solid #1F4E8C;outline-offset:2px;border-radius:1px}"
     },
     {
       "name": "Anomaly Strip Matrix",
       "kind": "custom",
       "refersTo": "matrix-cell",
       "description": "Signature: drivers as rows of monthly RdBu cells on one shared time axis, latest value at the right edge.",
-      "html": "<div class=\"ds-mx\"><span class=\"ds-g\">ENSO</span><span class=\"ds-l\">Relative Niño 3.4</span><span class=\"ds-c\" style=\"background:#92C5DE\"></span><span class=\"ds-c\" style=\"background:#C4DEEA\"></span><span class=\"ds-c\" style=\"background:#F7F7F7\"></span><span class=\"ds-c\" style=\"background:#F4A582\"></span><span class=\"ds-c\" style=\"background:#D66654\"></span><span class=\"ds-c\" style=\"background:#B2182B\"></span><span class=\"ds-c ds-over\" style=\"background:#B2182B\"></span><span class=\"ds-c ds-over\" style=\"background:#B2182B\"></span><span class=\"ds-v\"><b>+2.09</b><small>°C</small></span><span class=\"ds-g\"></span><span class=\"ds-l\">SOI</span><span class=\"ds-c\" style=\"background:#F4A582\"></span><span class=\"ds-c\" style=\"background:#F7F7F7\"></span><span class=\"ds-c\" style=\"background:#92C5DE\"></span><span class=\"ds-c\" style=\"background:#C4DEEA\"></span><span class=\"ds-c\" style=\"background:#92C5DE\"></span><span class=\"ds-c\" style=\"background:#2166AC\"></span><span class=\"ds-c\" style=\"background:#92C5DE\"></span><span class=\"ds-c\" style=\"background:#5A95C5\"></span><span class=\"ds-v\"><b class=\"ds-cool\">−1.1</b><small>std</small></span></div>",
-      "css": ".ds-mx{display:grid;grid-template-columns:4rem 9rem repeat(8,1.75rem) 4.5rem;font:400 .8125rem/1.5 \"Public Sans\",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#14171A} .ds-g{color:#50565E;font-size:.75rem;align-self:center} .ds-l{align-self:center;white-space:nowrap} .ds-c{height:1.625rem;border-right:1px solid rgba(255,255,255,.55)} .ds-c:hover{outline:1px solid #14171A;outline-offset:-1px} .ds-over{box-shadow:inset 0 -3px 0 rgba(20,23,26,.8)} .ds-v{display:flex;justify-content:flex-end;align-items:baseline;gap:.3rem;padding-top:.3rem} .ds-v b{font-weight:600;color:#A3202D} .ds-v b.ds-cool{color:#1C5494} .ds-v small{font-size:.6875rem;color:#50565E}"
+      "html": "<div class=\"ds-mx\"><span class=\"ds-g\">ENSO</span><span class=\"ds-l\">Relative Niño 3.4</span><span class=\"ds-c\" style=\"background:#4B94BA\"></span><span class=\"ds-c\" style=\"background:#C4DEEA\"></span><span class=\"ds-c\" style=\"background:#F1ECEB\"></span><span class=\"ds-c\" style=\"background:#C66B4D\"></span><span class=\"ds-c\" style=\"background:#D66654\"></span><span class=\"ds-c\" style=\"background:#630E23\"></span><span class=\"ds-c ds-over\" style=\"background:#630E23\"></span><span class=\"ds-c ds-over\" style=\"background:#630E23\"></span><span class=\"ds-v\"><b>+2.09</b><small>°C</small></span><span class=\"ds-g\"></span><span class=\"ds-l\">SOI</span><span class=\"ds-c\" style=\"background:#C66B4D\"></span><span class=\"ds-c\" style=\"background:#F1ECEB\"></span><span class=\"ds-c\" style=\"background:#4B94BA\"></span><span class=\"ds-c\" style=\"background:#C4DEEA\"></span><span class=\"ds-c\" style=\"background:#4B94BA\"></span><span class=\"ds-c\" style=\"background:#253073\"></span><span class=\"ds-c\" style=\"background:#4B94BA\"></span><span class=\"ds-c\" style=\"background:#5A95C5\"></span><span class=\"ds-v\"><b class=\"ds-cool\">−1.1</b><small>std</small></span></div>",
+      "css": ".ds-mx{display:grid;grid-template-columns:4rem 9rem repeat(8,1.75rem) 4.5rem;font:400 .8125rem/1.5 \"Public Sans\",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#14171A} .ds-g{color:#50565E;font-size:.75rem;align-self:center} .ds-l{align-self:center;white-space:nowrap} .ds-c{height:1.625rem;border-right:1px solid rgba(255,255,255,.55)} .ds-c:hover{outline:1px solid #14171A;outline-offset:-1px} .ds-over{box-shadow:inset 0 -3px 0 rgba(20,23,26,.8)} .ds-v{display:flex;justify-content:flex-end;align-items:baseline;gap:.3rem;padding-top:.3rem} .ds-v b{font-weight:600;color:#9A2E1C} .ds-v b.ds-cool{color:#1F4E8C} .ds-v small{font-size:.6875rem;color:#50565E}"
     },
     {
       "name": "Rainfall Region Grid",
@@ -505,7 +505,7 @@
       "kind": "custom",
       "refersTo": "data-table-row",
       "description": "Dense ruled table: bold right-aligned values, secondary-ink units and dates, state coloured by sign.",
-      "html": "<table class=\"ds-tw\"><thead><tr><th>Driver</th><th>Index</th><th class=\"ds-n\">Value</th><th>Unit</th><th>State</th></tr></thead><tbody><tr class=\"ds-gs\"><th>ENSO</th><td>Relative Niño 3.4, weekly</td><td class=\"ds-n\"><b>+2.66</b></td><td class=\"ds-u\">°C</td><td style=\"color:#A3202D\">El Niño</td></tr><tr><th></th><td>SOI, monthly</td><td class=\"ds-n\"><b>−1.1</b></td><td class=\"ds-u\">std</td><td style=\"color:#A3202D\">El Niño-like</td></tr></tbody></table>",
+      "html": "<table class=\"ds-tw\"><thead><tr><th>Driver</th><th>Index</th><th class=\"ds-n\">Value</th><th>Unit</th><th>State</th></tr></thead><tbody><tr class=\"ds-gs\"><th>ENSO</th><td>Relative Niño 3.4, weekly</td><td class=\"ds-n\"><b>+2.66</b></td><td class=\"ds-u\">°C</td><td style=\"color:#9A2E1C\">El Niño</td></tr><tr><th></th><td>SOI, monthly</td><td class=\"ds-n\"><b>−1.1</b></td><td class=\"ds-u\">std</td><td style=\"color:#9A2E1C\">El Niño-like</td></tr></tbody></table>",
       "css": ".ds-tw{border-collapse:collapse;font:400 .8125rem/1.5 \"Public Sans\",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#14171A} .ds-tw th,.ds-tw td{text-align:left;padding:.4375rem .75rem .4375rem 0;border-bottom:1px solid #E7E9EC} .ds-tw thead th{font-weight:500;color:#50565E;font-size:.75rem;border-bottom:1px solid #14171A} .ds-tw tbody th{font-weight:600} .ds-tw tr.ds-gs>*{border-top:1px solid #D5D8DC} .ds-n{text-align:right} .ds-n b{font-weight:600} .ds-u{color:#50565E} .ds-tw tbody tr:hover td{background:#F4F5F6}"
     },
     {
@@ -529,7 +529,7 @@
       "kind": "chip",
       "refersTo": "matrix-cell",
       "description": "Inline horizontal ramp legend with words at each end and the saturation rule stated.",
-      "html": "<div class=\"ds-key\"><span>Below normal</span><span class=\"ds-ramp\"><i style=\"background:#2166AC\"></i><i style=\"background:#92C5DE\"></i><i style=\"background:#F7F7F7\"></i><i style=\"background:#F4A582\"></i><i style=\"background:#B2182B\"></i></span><span>Above normal</span><span>· saturates at 2.2 standard deviations</span></div>",
+      "html": "<div class=\"ds-key\"><span>Below normal</span><span class=\"ds-ramp\"><i style=\"background:#253073\"></i><i style=\"background:#4B94BA\"></i><i style=\"background:#F1ECEB\"></i><i style=\"background:#C66B4D\"></i><i style=\"background:#630E23\"></i></span><span>Above normal</span><span>· saturates at 2.2 standard deviations</span></div>",
       "css": ".ds-key{display:flex;align-items:center;gap:.75rem;font:400 .75rem/1.5 \"Public Sans\",system-ui,sans-serif;color:#50565E} .ds-ramp{display:flex;width:12rem;height:.625rem} .ds-ramp i{flex:1}"
     }
   ],

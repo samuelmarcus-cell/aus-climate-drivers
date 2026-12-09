@@ -12,13 +12,13 @@ colors:
   link-underline: "#AEB3B9"
   muted-series: "#B9BEC4"
   no-data: "#F1F2F4"
-  warm-text: "#A3202D"
-  cool-text: "#1C5494"
-  rdbu-cool-deep: "#2166AC"
-  rdbu-cool-light: "#92C5DE"
-  rdbu-neutral: "#F7F7F7"
-  rdbu-warm-light: "#F4A582"
-  rdbu-warm-deep: "#B2182B"
+  warm-text: "#9A2E1C"
+  cool-text: "#1F4E8C"
+  rdbu-cool-deep: "#253073"
+  rdbu-cool-light: "#4B94BA"
+  rdbu-neutral: "#F1ECEB"
+  rdbu-warm-light: "#C66B4D"
+  rdbu-warm-deep: "#630E23"
   brbg-dry-deep: "#6F3F06"
   brbg-dry-light: "#DFC27D"
   brbg-neutral: "#F5F5F5"
@@ -141,7 +141,7 @@ Density is high and deliberate: a 12-row by 36-column strip matrix, a dense valu
 The one sanctioned departure from the single-ramp doctrine is rainfall: rainfall anomalies use the brown–green BrBG ramp, the convention Australian rainfall maps use, so readers carry their BoM map-reading habits straight onto the page.
 
 **Key Characteristics:**
-- White plot ground, near-black ink, one diverging anomaly ramp (RdBu), plus BrBG for rainfall only.
+- White plot ground, near-black ink, one diverging anomaly ramp (cmocean balance, matching the maps), plus BrBG for rainfall only. Data cells interpolate between ramp stops, so cell colours are continuous, not tokens.
 - The shared-time-axis strip matrix as the signature form; regional rain and temperature repeat its grammar.
 - Hairline 1px rules and square cells; no shadows, no radii, no pills, no cards.
 - One self-hosted sans (Public Sans 400–700) with tabular figures throughout.
@@ -152,7 +152,7 @@ The one sanctioned departure from the single-ramp doctrine is rainfall: rainfall
 A monochrome ink system with colour reserved entirely for signed data.
 
 ### Primary
-- **RdBu Anomaly Ramp** (rdbu-cool-deep → rdbu-cool-light → rdbu-neutral → rdbu-warm-light → rdbu-warm-deep): ColorBrewer RdBu, five stops interpolated linearly. Fills every anomaly cell in the strip matrix (each row saturating at 2.2 standard deviations of its own index), the temperature region grid (saturating at ±2.5 °C), area fills in Fig. 5, SAM bars and the SST bars. Red is warm/positive, blue is cool/negative.
+- **RdBu Anomaly Ramp** (rdbu-cool-deep → rdbu-cool-light → rdbu-neutral → rdbu-warm-light → rdbu-warm-deep): cmocean balance sampled at five stops (0.06, 0.28, 0.5, 0.72, 0.94) and interpolated linearly, so page cells match the matplotlib maps. Fills every anomaly cell in the strip matrix (each row saturating at 2.2 standard deviations of its own index), the temperature region grid (saturating at ±2.5 °C), area fills in Fig. 5, SAM bars and the SST bars. Red is warm/positive, blue is cool/negative.
 - **Warm Text** and **Cool Text**: the ramp's ends darkened for legible text. Used for signed values (headline reading, matrix right-column values, table state text) so sign is legible in type as well as fill.
 
 ### Secondary
@@ -268,3 +268,12 @@ Caption type in secondary ink, max 80ch, 0.625rem below the figure; "Fig. n." in
 - **Don't** introduce a hue that does not encode a signed value, or a second typeface.
 - **Don't** colour rainfall with RdBu or any non-rainfall anomaly with BrBG.
 - **Don't** let colour carry sign or state alone.
+
+
+## Additions (maps, diagrams, outlook, tooltip)
+
+- **Maps** are PNGs drawn by `pipeline/maps.py` with matplotlib in Public Sans (TTF copies in `pipeline/fonts/`): plain latitude–longitude axes with equal distances at the map's middle latitude, white gridlines, land #E4E6E9 with a #6B7178 0.45pt coastline traced from OISST's 0.25° mask, horizontal colourbar labelled with units and base period. SST and temperature use cmocean balance in 0.5 °C steps (±3 °C); rainfall uses discrete BrBG percent-of-mean classes with 90–110% neutral and hatching where the normal total is under 5 mm. Two maps per row at most on desktop.
+- **Driver diagrams** (`site/schematics.py`) are inline SVG, two panels per driver (one per phase), 1.5px ink frame and "Now" on the panel matching the current state. Fills: warm #C66B4D / #EDB9A4, cool #4B94BA / #BBD7E6, land #D9DCE0, clouds white with secondary-ink outline, arrows ink. Schematics, never data.
+- **ENSO outlook chart**: observed RONI as an ink line (45% of the width), then one column per forecast season with each strength category drawn as a band over its RONI range, shaded by its NOAA CPC probability (fill-opacity 0.08 + 0.92 × p), percent printed where p ≥ 15.
+- **External NOAA CPC charts** are shown as published, at two per row, credited in the caption with a link to the source page.
+- **Tooltip**: `data-tip` on any cell or mark; an ink box (white 12px text) follows the pointer on mouse and pins on tap, replacing the browser title tooltip.

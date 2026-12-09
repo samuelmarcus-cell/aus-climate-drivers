@@ -16,6 +16,21 @@ site/build_site.py             turns those JSON files into one page   ->  _site/
 Everything is plain Python (numpy and pandas for the pipeline, standard library for the page).
 Every download is a read-only HTTPS request to NOAA CPC or NOAA PSL.
 
+## Maps, forecasts and the stratosphere
+
+Two more scripts run after the main pipeline:
+
+- `pipeline/maps.py` draws the maps with matplotlib: the 7-day Indo-Pacific SST anomaly (OISST),
+  Australian rainfall (PREC/L) and temperature (GHCN-CAMS) for the latest month and three months,
+  and the SPCZ / ITCZ positions on a GPCP rainfall-anomaly map. Coastlines come from OISST's own
+  land mask, so no map library is needed.
+- `pipeline/outlooks.py` reads NOAA CPC's official ENSO probability tables (RONI-based) and copies
+  CPC's NMME plume and Southern Hemisphere stratosphere charts (polar vortex area, heat flux,
+  polar stratospheric clouds, ozone hole), recording where each came from.
+
+`site/schematics.py` draws the driver diagrams; `pipeline/dap.py` holds the OPeNDAP download helpers
+shared by the pipeline scripts.
+
 ## The data cache
 
 Gridded data (ERSSTv6, OISST, PREC/L, GHCN-CAMS, GPCP) are reduced as soon as they arrive to small
@@ -30,6 +45,8 @@ weekly workflow commits the updated cache with `[skip ci]`. Delete `cache/` to f
 ```bash
 pip install -r requirements.txt
 python pipeline/drivers_pipeline.py dashboard_data cache   # a few minutes with the cache
+python pipeline/maps.py dashboard_data cache
+python pipeline/outlooks.py dashboard_data
 python site/build_site.py dashboard_data _site
 open _site/index.html
 ```

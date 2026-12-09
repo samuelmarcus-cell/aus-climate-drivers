@@ -34,6 +34,10 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Update data (incremental, using cache/)
         run: python pipeline/drivers_pipeline.py dashboard_data cache
+      - name: Draw maps
+        run: python pipeline/maps.py dashboard_data cache
+      - name: Fetch NOAA CPC outlooks and stratosphere charts
+        run: python pipeline/outlooks.py dashboard_data
       - name: Build the page
         run: python site/build_site.py dashboard_data _site
       - name: Commit the updated cache
