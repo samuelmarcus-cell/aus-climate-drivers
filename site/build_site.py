@@ -750,6 +750,24 @@ section:first-child{border-top:0;padding-top:2rem}
 .now-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2.5rem;align-items:end;margin-bottom:2rem}
 h1{font-size:2rem;line-height:1.15;letter-spacing:-.02em;max-width:22ch;text-wrap:balance}
 .lede{color:var(--ink2);font-size:.9375rem;max-width:62ch}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:2.25rem;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule)}
+.tile{display:flex;flex-direction:column;min-width:0;padding:.875rem 1.125rem 1rem;border-left:1px solid var(--rule)}
+.tile:first-child{border-left:0;padding-left:0}
+.t-k{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);text-decoration:none}
+.t-k::after{content:" ↓";color:var(--ink2);font-weight:400}
+.t-k:hover{text-decoration:underline}
+.t-i{font-size:.75rem;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-v{font-size:2rem;font-weight:600;line-height:1.05;margin-top:.625rem;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.t-v small{font-size:.875rem;font-weight:500;color:var(--ink2);margin-left:.25rem;letter-spacing:0}
+.t-s{font-size:.875rem;font-weight:600;margin-top:.125rem}
+.t-c{font-size:.75rem;color:var(--ink2);font-variant-numeric:tabular-nums;margin-top:.125rem;min-height:2.25em}
+.spark{display:block;width:100%;height:40px;margin-top:.5rem;overflow:visible}
+.t-d{font-size:.6875rem;color:var(--ink2);margin-top:.375rem}
+.readout{grid-column:2;display:flex;flex-wrap:wrap;gap:.25rem 2rem;margin-top:.875rem;font-variant-numeric:tabular-nums}
+.ro{font-size:.9375rem}
+.ro-k{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-right:.25rem}
+.ro b{font-size:1.125rem}
+.ro-c{font-size:.8125rem;color:var(--ink2);margin-left:.25rem}
 .disclaimer{font-size:.8125rem;color:var(--ink2);max-width:90ch;margin-top:1.25rem;padding-left:.75rem;border-left:2px solid var(--rule)}
 .stalebox{font-size:.875rem;max-width:90ch;margin-top:.75rem;padding:.5rem .75rem;border-left:3px solid var(--warm);background:var(--wash)}
 .tw .stale{display:block;font-size:.75rem;color:var(--warm);font-weight:600}
@@ -865,7 +883,7 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
 .stk-years{position:relative;height:1.25rem}
 .stk-years span{position:absolute;top:.125rem;font-size:.6875rem;font-weight:600;color:var(--ink2);padding-left:.2rem;border-left:1px solid var(--rule)}
 @media (max-width:1240px){.bar .when{display:none}}
-@media (max-width:1100px){.figs>figure{grid-column:span 3}.figs>figure.w2{grid-column:1/-1}.ref{grid-template-columns:1fr 1fr}.ref>div:first-child{grid-column:span 2}}
+@media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tile:nth-child(3n+1){border-left:0;padding-left:0}.tile:nth-child(n+4){border-top:1px solid var(--rule)}.figs>figure{grid-column:span 3}.figs>figure.w2{grid-column:1/-1}.ref{grid-template-columns:1fr 1fr}.ref>div:first-child{grid-column:span 2}}
 @media (max-width:860px){
   :root{--lab:10rem;--mxlab:10.5rem}
   .stk{grid-template-columns:9rem minmax(0,1fr) 5rem}
@@ -873,6 +891,9 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
   .tw tbody th{width:8rem}
   .now-top,.two,.hist-note,.bg{grid-template-columns:1fr;gap:1.25rem}
   .sh{grid-template-columns:1fr}
+  .readout{grid-column:auto}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:.75rem .875rem .875rem}.tile:nth-child(n){border-left:1px solid var(--rule);padding-left:.875rem}.tile:nth-child(2n+1){border-left:0;padding-left:0}.tile:nth-child(n+3){border-top:1px solid var(--rule)}
+  .t-v{font-size:1.625rem}
   section{padding:2.75rem 0 2.5rem}
   .sh h2{font-size:1.375rem}
   .mx{min-width:44rem}
@@ -956,6 +977,137 @@ def img(rel, alt, first=False):
     return f'<img src="{esc(rel)}" alt="{esc(alt)}" width="{wh[0]}" height="{wh[1]}" {load}>'
 
 
+# ---------------------------------------------------------------------------
+# Driver tiles: one cell per driver with its latest value, state, change and a sparkline.
+# The same readout heads each indicator section.
+# ---------------------------------------------------------------------------
+def state_col(st):
+    if any(w in st for w in ("El Niño", "Positive", "Warmer", "warm", "Above positive", "strong")):
+        return WARM_T
+    if any(w in st for w in ("La Niña", "Negative", "Cooler", "cool", "Below negative", "weak vortex")):
+        return COOL_T
+    return INK
+
+
+def spark(vals, tips, band=None, bars=False, ref=None, H=40, W=200):
+    """A small chart with no axes: the zero line, an optional threshold band and an optional reference line
+    (dashed). Stretched to the tile's width; strokes keep their width. Hover or tap reads any value."""
+    vv = [v for v in vals + (ref or []) if v is not None] + ([band, -band] if band else [0])
+    lo, hi = min(vv + [0]), max(vv + [0])
+    pad = (hi - lo) * 0.08 or 1
+    lo, hi = lo - pad, hi + pad
+    Y = lambda v: (hi - v) / (hi - lo) * H
+    n = len(vals)
+    o = [f'<svg class="spark" viewBox="0 0 {W} {H}" preserveAspectRatio="none" aria-hidden="true">']
+    if band:
+        o.append(f'<rect x="0" y="{Y(band):.1f}" width="{W}" height="{Y(-band) - Y(band):.1f}" fill="#EEF0F2"/>')
+    o.append(f'<line x1="0" x2="{W}" y1="{Y(0):.1f}" y2="{Y(0):.1f}" stroke="#8E959D" stroke-width="1" vector-effect="non-scaling-stroke"/>')
+    if ref:
+        pts = [(i * W / max(1, len(ref) - 1), Y(v)) for i, v in enumerate(ref) if v is not None]
+        o.append('<path d="M' + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts) + f'" fill="none" stroke="{INK2}" stroke-width="1" '
+                 'stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>')
+    if bars:
+        bw = W / n
+        for i, v in enumerate(vals):
+            if v is None:
+                continue
+            y0, y1 = sorted((Y(0), Y(v)))
+            o.append(f'<rect x="{i * bw + bw * .15:.1f}" y="{y0:.1f}" width="{bw * .7:.1f}" height="{max(y1 - y0, .6):.1f}" '
+                     f'fill="{RDBU[4] if v > 0 else RDBU[0]}"/>')
+    else:
+        pts = [(i * W / max(1, n - 1), Y(v)) for i, v in enumerate(vals) if v is not None]
+        o.append('<path d="M' + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts) + f'" fill="none" stroke="{INK}" stroke-width="1.6" '
+                 'stroke-linejoin="round" vector-effect="non-scaling-stroke"/>')
+    o.append(hover_zone(0, 0, W, H, tips, "slot" if bars else "point"))
+    o.append("</svg>")
+    return "".join(o)
+
+
+def arrow(ch):
+    return "" if ch is None else ("▲ " if ch > 0 else "▼ " if ch < 0 else "▬ ")
+
+
+TILE = []   # (section id, short name, index name, value html, state, change text, spark, when)
+
+
+def add_tile(sec, name, what, val, unit, state, change, when, sp):
+    TILE.append((sec, name, what, val, unit, state, change, when, sp))
+
+
+# ENSO: weekly relative Niño 3.4
+_rv = roni[-1]
+add_tile("enso", "ENSO", "Relative Niño 3.4, weekly", fmt_signed(n34["value"], 2), "°C", n34["state"].replace(" levels", ""),
+         f"{arrow(n34['change'])}{fmt_signed(n34['change'], 2)} in {n34['change_period']} · RONI {fmt_signed(_rv['roni'])} ({_rv['season']})",
+         f"52 weeks to {nice_date(n34['as_of'])}",
+         spark([r["rnino34"] for r in relw], [f"Week ending {nice_date(r['date'])}: {fmt_signed(r['rnino34'])} °C" for r in relw], band=0.8))
+# SOI: the Bureau's Troup SOI when it was read, else CPC's standardised SOI
+_bs = (outl.get("bom_soi") or {}).get("rows", [])
+if _bs:
+    _r = next(r for r in by_driver["ENSO"] if r["index"].startswith("SOI (Bureau"))
+    add_tile("enso", "SOI", "Bureau Troup SOI, monthly", fmt_signed(_r["value"], 1), "", _r["state"],
+             f"{arrow(_r['change'])}{fmt_signed(_r['change'], 1)} in {_r['change_period']} · threshold ±7",
+             "24 months to " + month_name(_r["as_of"], "%b %Y"),
+             spark([r["soi"] for r in _bs[-24:]], [f"{month_name(r['date'], '%b %Y')}: SOI {fmt_signed(r['soi'], 1)}" for r in _bs[-24:]], band=7, bars=True))
+else:
+    _r = status["SOI (standardised)"]
+    add_tile("enso", "SOI", "CPC SOI, monthly", fmt_signed(_r["value"], 1), "std", _r["state"],
+             f"{arrow(_r['change'])}{fmt_signed(_r['change'], 1)} in {_r['change_period']} · threshold ±1",
+             "24 months to " + month_name(_r["as_of"], "%b %Y"),
+             spark([r["soi"] for r in soi_m[-24:]], [f"{month_name(r['date'], '%b %Y')}: SOI {fmt_signed(r['soi'], 1)} std" for r in soi_m[-24:]], band=1, bars=True))
+# IOD: weekly DMI
+_dm = status["DMI monthly"]
+add_tile("iod", "IOD", "Dipole Mode Index, weekly", fmt_signed(dmiw["value"]), "°C", dmiw["state"],
+         f"{arrow(dmiw['change'])}{fmt_signed(dmiw['change'])} in {dmiw['change_period']} · {month_name(_dm['as_of'], '%b')} {fmt_signed(_dm['value'])}",
+         f"52 weeks to {nice_date(dmiw['as_of'])}",
+         spark([r["dmi"] for r in dmi_w], [f"Week ending {nice_date(r['date'])}: DMI {fmt_signed(r['dmi'])} °C" for r in dmi_w], band=0.4))
+# SAM: monthly CPC index
+add_tile("south", "SAM", "CPC AAO index, monthly", fmt_signed(samr["value"]), "", samr["state"],
+         f"{arrow(samr['change'])}{fmt_signed(samr['change'])} in {samr['change_period']} · threshold ±1",
+         "24 months to " + month_name(samr["as_of"], "%b %Y"),
+         spark([r["sam"] for r in sam[-24:]], [f"{month_name(r['date'], '%b %Y')}: SAM {fmt_signed(r['sam'])}" for r in sam[-24:]], band=1, bars=True))
+# MJO: phase and amplitude over the last 40 days
+_m = mjo[-1]
+add_tile("tropics", "MJO", "ROMI phase and amplitude", f"Phase {_m['phase']}", "", "active" if _m["amp"] >= 1 else "weak",
+         f"amplitude {_m['amp']:.2f} · active at 1 or more", "40 days to " + nice_date(_m["date"]),
+         spark([r["amp"] for r in mjo[-40:]], [f"{nice_date(r['date'])}: phase {r['phase']}, amplitude {r['amp']:.2f}" for r in mjo[-40:]], band=1))
+# Polar vortex: wind at 60S, 10 hPa this year against the daily mean
+_vx = outl.get("vortex_u60_10", {}).get("rows", [])
+_vo = [r for r in _vx if r["u"] is not None and not r["fcst"]]
+if _vo:
+    _o = _vo[-1]
+    _st = ("easterly" if _o["u"] < 0 else "strong" if _o["u"] > _o["p90"] else "weak vortex" if _o["u"] < _o["p10"] else "near normal")
+    _seen = [r for r in _vx if r["date"] <= _o["date"]]
+    add_tile("strat", "Vortex", "Wind at 60°S, 10 hPa", fmt_signed(_o["u"], 1), "m/s", _st,
+             f"{fmt_signed(_o['u'] - _o['mean'], 1)} against the mean for {dt.date.fromisoformat(_o['date']):%-d %b}",
+             f"{dt.date.fromisoformat(_o['date']).year} to {nice_date(_o['date'])}; dashed = mean",
+             spark([r["u"] for r in _seen], [f"{nice_date(r['date'])}: {fmt_signed(r['u'], 1)} m/s (mean {fmt_signed(r['mean'], 1)})" for r in _seen],
+                   ref=[r["mean"] for r in _seen]))
+
+
+def tile_html(t):
+    sec, name, what, val, unit, state, change, when, sp = t
+    return (f'<div class="tile"><a class="t-k" href="#{sec}">{esc(name)}</a><span class="t-i">{esc(what)}</span>'
+            f'<span class="t-v">{esc(val)}{f"<small>{esc(unit)}</small>" if unit else ""}</span>'
+            f'<span class="t-s" style="color:{state_col(state)}">{esc(state[0].upper() + state[1:])}</span>'
+            f'<span class="t-c">{esc(change)}</span>{sp}<span class="t-d">{esc(when)}</span></div>')
+
+
+tiles_html = '<div class="tiles" aria-label="Latest value of each driver">' + "".join(tile_html(t) for t in TILE) + "</div>"
+
+
+def readout(sec):
+    """The section's tiles as one line under its heading: value, state, change, date."""
+    out = []
+    for t in TILE:
+        if t[0] != sec:
+            continue
+        _, name, what, val, unit, state, change, when, _sp = t
+        out.append(f'<span class="ro"><span class="ro-k">{esc(name)}</span> <b>{esc(val)}{(" " + esc(unit)) if unit else ""}</b> '
+                   f'<span style="color:{state_col(state)};font-weight:600">{esc(state)}</span> '
+                   f'<span class="ro-c">{esc(change.split(" · ")[0])} · {esc(when.split(" to ")[-1].split(";")[0])}</span></span>')
+    return f'<p class="readout">{"".join(out)}</p>' if out else ""
+
+
 def ext(key, alt):
     m = outl.get("images", {}).get(key)
     wh = png_size(m["file"]) if m else None
@@ -1009,7 +1161,8 @@ page = f"""<!doctype html>
 <main>
 
 <section id="now">
-<div class="now-top"><div><p class="reading"><b style="color:{sign_text(n34['value'])}">{fmt_signed(n34['value'], 2)} °C</b> relative Niño 3.4, week ending {nice_date(n34['as_of'])}<span>{fmt_signed(n34['change'], 2)} °C in four weeks · BoM El Niño threshold +0.8 °C</span></p><h1>{esc(head)}</h1></div><p class="lede">{esc(lede)}</p></div>
+<div class="now-top"><div><h1>{esc(head)}</h1></div><p class="lede">{esc(lede)}</p></div>
+{tiles_html}
 <p class="disclaimer">An independent summary built from public data each week. It is not a Bureau of Meteorology or NOAA product, and the states shown here are not official declarations: for those, see the <a href="https://www.bom.gov.au/climate/enso/">Bureau's Climate Driver Update</a>.</p>
 {stale_html}
 <figure class="map wide"><div class="scrollx">{img("maps/drivers_map.png", "Map from the tropics to Antarctica showing sea surface temperature anomalies, with each climate driver labelled at the region it describes and its latest value", first=True)}</div>
@@ -1026,7 +1179,7 @@ page = f"""<!doctype html>
 </section>
 
 <section id="enso">
-<div class="sh"><h2>ENSO</h2><p>Weekly relative Niño 3.4, the NMME and ECMWF model plumes, NOAA's official outlook and its RONI. <a class="bglink" href="#bg-enso">Background: how ENSO works and what it has meant for rainfall</a></p></div>
+<div class="sh"><h2>ENSO</h2><p>Weekly relative Niño 3.4, the NMME and ECMWF model plumes, NOAA's official outlook and its RONI. <a class="bglink" href="#bg-enso">Background: how ENSO works and what it has meant for rainfall</a></p>{readout("enso")}</div>
 <div class="figs">
 <figure class="w3"><h3>Relative Niño 3.4, weekly</h3><div class="scrollx toend">{fig_enso}</div><figcaption><b>{F()}</b> Relative Niño 3.4 (red) and the traditional index (dashed), last 52 weeks, from NOAA OISST v2.1. Band: BoM's ±0.8 °C. The relative index subtracts the 20°S–20°N mean anomaly and then rescales by S (about 1.2–1.4), so the gap between the lines is not simply the tropical-mean warming. {wk_cmp}{SRC_("oisst", "rn34", "bomenso", note=": weekly index computed here from OISST")}</figcaption></figure>
 <figure class="half"><h3>Model forecasts (NMME)</h3>{ext("nmme_nino34", "NMME model forecasts of Niño 3.4 for the next months, one line per model")}<figcaption><b>{F()}</b> North American Multi-Model Ensemble Niño 3.4 forecasts, each model's ensemble mean, bias-corrected ({ext_src("nmme_nino34")}). These are <em>traditional</em> Niño 3.4 anomalies, so they run about 1 °C above the relative index; read the timing of the decline, not the level. {SRC_("nmme")}</figcaption></figure>
@@ -1037,14 +1190,14 @@ page = f"""<!doctype html>
 </section>
 
 <section id="iod">
-<div class="sh"><h2>Indian Ocean Dipole</h2><p>The weekly Dipole Mode Index against the Bureau's thresholds. IOD events usually start around May or June, peak between August and October and decay quickly once the monsoon arrives, around the end of spring (<a href="https://www.bom.gov.au/climate/iod/">Bureau of Meteorology</a>). <a class="bglink" href="#bg-iod">Background: how the IOD works and what it has meant for rainfall</a></p></div>
+<div class="sh"><h2>Indian Ocean Dipole</h2><p>The weekly Dipole Mode Index against the Bureau's thresholds. IOD events usually start around May or June, peak between August and October and decay quickly once the monsoon arrives, around the end of spring (<a href="https://www.bom.gov.au/climate/iod/">Bureau of Meteorology</a>). <a class="bglink" href="#bg-iod">Background: how the IOD works and what it has meant for rainfall</a></p>{readout("iod")}</div>
 <div class="figs">
 <figure class="w3"><h3>Dipole Mode Index, weekly</h3><div class="scrollx toend">{fig_dmi}</div><figcaption><b>{F()}</b> DMI, last 52 weeks, OISST v2.1. Band: BoM's ±0.4 °C. {esc(dmiw['note'])}. {SRC_("oisst", note=": index computed here")}</figcaption></figure>
 </div>
 </section>
 
 <section id="south">
-<div class="sh"><h2>SAM and the seas around Australia</h2><p>The monthly Southern Annular Mode and sea surface temperatures in the boxes on the map. <a class="bglink" href="#bg-sam">Background: how SAM works and what it has meant for rainfall</a></p></div>
+<div class="sh"><h2>SAM and the seas around Australia</h2><p>The monthly Southern Annular Mode and sea surface temperatures in the boxes on the map. <a class="bglink" href="#bg-sam">Background: how SAM works and what it has meant for rainfall</a></p>{readout("south")}</div>
 <div class="figs">
 <figure class="half"><h3>Southern Annular Mode, monthly</h3>{fig_sam}<figcaption><b>{F()}</b> NOAA CPC AAO index, last 36 months. {SRC_("aao")}</figcaption></figure>
 <figure class="half"><h3>Seas around Australia</h3>{fig_sst}<figcaption><b>{F()}</b> Sea surface temperature anomalies for {month_name(by_driver['Seas'][0]['as_of'])}, °C against 1991–2020, ERSSTv6 box means (boxes on Fig. 1). {SRC_("ersst", note=": box means computed here")}</figcaption></figure>
@@ -1052,7 +1205,7 @@ page = f"""<!doctype html>
 </section>
 
 <section id="tropics">
-<div class="sh"><h2>MJO and tropical rainfall</h2><p>The MJO's track over the last 40 days and the latest month's rainfall anomaly over the Maritime Continent and western Pacific. <a class="bglink" href="#bg-mjo">Background: how the MJO works</a></p></div>
+<div class="sh"><h2>MJO and tropical rainfall</h2><p>The MJO's track over the last 40 days and the latest month's rainfall anomaly over the Maritime Continent and western Pacific. <a class="bglink" href="#bg-mjo">Background: how the MJO works</a></p>{readout("tropics")}</div>
 <div class="figs">
 <figure class="w3 mjo-fig"><h3>MJO, last 40 days</h3><div class="mjo-wrap">{fig_mjo}<div class="mjo-read"><p class="big">Phase {mjo[-1]['phase']}</p><p>Amplitude {mjo[-1]['amp']:.2f}, {"strong" if mjo[-1]['amp'] >= 1 else "weak"} ({nice_date(mjo[-1]['date'])})</p><p class="note">Phases run anticlockwise as the pulse moves east: Indian Ocean (2–3), Maritime Continent (4–5), western Pacific (6–7), then the western hemisphere and Africa (8, 1). Hover over or tap the track for any day's phase and amplitude.</p><figcaption><b>{F()}</b> NOAA ROMI phase space; the track darkens toward {nice_date(mjo[-1]['date'])} (red dot), open circle = 40 days earlier. Inside the circle = weak. {SRC_("romi")}</figcaption></div></div></figure>
 <figure class="map w3">{img("maps/convergence.png", "Map of rainfall anomalies over the Maritime Continent and tropical western Pacific")}<figcaption><b>{F()}</b> Rainfall anomaly for {esc(mlab(conv_m.get('month')))}, mm/day against the 1991–2020 mean for the month (2.5° grid). {SRC_("gpcp")}</figcaption></figure>
@@ -1060,7 +1213,7 @@ page = f"""<!doctype html>
 </section>
 
 <section id="strat">
-<div class="sh"><h2>Stratosphere</h2><p>The polar vortex's strength and size, the wave forcing on it, and the ozone hole. <a class="bglink" href="#bg-strat">Background: how the vortex links to the surface</a></p></div>
+<div class="sh"><h2>Stratosphere</h2><p>The polar vortex's strength and size, the wave forcing on it, and the ozone hole. <a class="bglink" href="#bg-strat">Background: how the vortex links to the surface</a></p>{readout("strat")}</div>
 <div class="figs">
 <figure class="w3"><h3>Polar vortex strength</h3><div class="scrollx toend">{fig_vortex}</div>{"" if fig_vortex else '<p class="missing">The NASA Ozone Watch series was not available at the last update.</p>'}<figcaption><b>{F()}</b> Zonal-mean zonal wind at 60°S, 10 hPa (about 30 km), the standard measure of the vortex's strength, this year (blue; dashed = GEOS FP forecast) against the {esc(outl.get('vortex_u60_10', {}).get('climatology', '1979 onward'))} range: shading shows the minimum to maximum, 10th to 90th and 30th to 70th percentiles for each day; dashed grey = mean. {esc(vortex_txt)} Data: MERRA-2, then GEOS FP (<a href="{esc(outl.get('vortex_u60_10', {}).get('page', '#'))}">data file</a>). {SRC_("ozone")}</figcaption></figure>
 </div>
