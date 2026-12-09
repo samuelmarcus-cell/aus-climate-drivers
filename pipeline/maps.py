@@ -43,8 +43,13 @@ meta = {}
 
 
 def save(fig, name):
-    fig.savefig(os.path.join(OUT, "maps", f"{name}.png"), dpi=170, bbox_inches="tight", pad_inches=0.04)
+    path = os.path.join(OUT, "maps", f"{name}.png")
+    fig.savefig(path, dpi=170, bbox_inches="tight", pad_inches=0.04)
     plt.close(fig)
+    # The maps use a dozen data colours plus anti-aliased text, so a 256-colour palette looks the same
+    # and makes the file a fraction of the size.
+    from PIL import Image
+    Image.open(path).convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(path, optimize=True)
     print("  map", name)
 
 

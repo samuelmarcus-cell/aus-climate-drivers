@@ -79,6 +79,13 @@ def text_on(rgb):
     return "#FFFFFF" if 1.05 / (lum + 0.05) > (lum + 0.05) / (ink_lum + 0.05) else INK
 
 
+def hover_zone(x, y, w, h, tips, mode):
+    """An invisible rectangle holding every value as JSON; the tooltip script maps the pointer's x to an index.
+    mode 'point': values sit at the left and right edges and evenly between; 'slot': each value fills a slot."""
+    return (f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" class="hz" data-mode="{mode}" '
+            f"data-tips='{esc(json.dumps(tips, ensure_ascii=False))}'/>")
+
+
 def lat_label_txt(v):
     return f"{abs(v):.1f}°{'S' if v < 0 else 'N'}"
 
@@ -266,9 +273,8 @@ for group, label, ser, nd, unit in MATRIX:
         sv.append(f'<rect x="{X(k) - W / len(MONTHS) * .42:.1f}" y="{y0:.1f}" width="{W / len(MONTHS) * .84:.1f}" height="{max(y1 - y0, .6):.1f}" '
                   f'fill="{RDBU[4] if v > 0 else RDBU[0]}"/>')
     sv.append(f'<line x1="0" x2="{W}" y1="{Y(0):.1f}" y2="{Y(0):.1f}" class="z"/>')
-    for k, (mo, v) in enumerate(zip(MONTHS, vals)):
-        tip = f"{label}, {month_name(mo + '-15', '%b %Y')}: " + (f"{fmt_signed(v, nd)} {unit}" if v is not None else "no data")
-        sv.append(f'<rect x="{k / len(MONTHS) * W:.1f}" y="0" width="{W / len(MONTHS):.1f}" height="{H}" fill="transparent" data-tip="{esc(tip)}"/>')
+    sv.append(hover_zone(0, 0, W, H, [f"{label}, {month_name(mo + '-15', '%b %Y')}: " + (f"{fmt_signed(v, nd)} {unit}" if v is not None else "no data")
+                                        for mo, v in zip(MONTHS, vals)], "slot"))
     sv.append("</svg>")
     lm = max(ser)
     lv = ser[lm]
@@ -321,13 +327,9 @@ def chart(W, H, ylo, yhi, yticks, xlabels, layers, band=None, label="", ylab="",
                 y0, y1 = sorted((Y(0), Y(v)))
                 out.append(f'<rect x="{L + i * bw + bw * 0.12:.1f}" y="{y0:.1f}" width="{bw * 0.76:.1f}" height="{max(y1 - y0, .5):.1f}" pointer-events="none" '
                            f'fill="{RDBU[4] if v > 0 else RDBU[0]}"/>')
-    if tips:                                   # one invisible column per data point: hover or tap shows its value
-        n = len(tips)
+    if tips:                                   # one hover zone over the plot; the page's script picks the nearest value
         bars = any(k == "bars" for k, _, _ in layers)          # bar charts centre each value in its own slot
-        cw = pw / n if bars else pw / max(1, n - 1)
-        for i, t in enumerate(tips):
-            x0 = L + i * cw if bars else L + i * cw - cw / 2
-            out.append(f'<rect x="{max(L, x0):.2f}" y="{T}" width="{min(cw, W - R - max(L, x0)):.2f}" height="{ph}" class="hit" data-tip="{esc(t)}"/>')
+        out.append(hover_zone(L, T, pw, ph, tips, "slot" if bars else "point"))
     if ylab:
         out.append(f'<text x="{L - 5}" y="9" class="yl">{esc(ylab)}</text>'
                    + (f'<text x="{W - R + 5}" y="9" class="yl" style="text-anchor:start">{esc(ylab)}</text>' if right_axis else ""))
@@ -465,10 +467,12 @@ def vortex_chart():
         o.append('<path d="' + "M" + " L".join(f"{X(i):.1f} {Y(u):.1f}" for i, u in pts) + f'" fill="none" stroke="{COOL_T}" stroke-width="1.6" stroke-dasharray="4 3"/>')
     jul = next((i for i, r in enumerate(rows) if r["date"][5:] == "07-01"), n // 2)
     o.append(f'<text x="{X(jul):.1f}" y="{Y(0) - 5:.1f}" class="xt">westerly above 0, easterly below</text>')
+    vt = []
     for i, r in enumerate(rows):
         t = (f"{nice_date(r['date'])}: " + (f"{fmt_signed(r['u'], 1)} m/s" + (" (forecast)" if r["fcst"] else "") if r["u"] is not None else "no data")
              + f"; mean {fmt_signed(r['mean'], 1)}, 10th–90th percentile {fmt_signed(r['p10'], 1)} to {fmt_signed(r['p90'], 1)} m/s")
-        o.append(f'<rect x="{X(i) - (W - L - Rm) / n / 2:.2f}" y="{T}" width="{(W - L - Rm) / n:.2f}" height="{H - T - B}" class="hit" data-tip="{esc(t)}"/>')
+        vt.append(t)
+    o.append(hover_zone(L, T, W - L - Rm, H - T - B, vt, "point"))
     o.append(f'<text x="{L - 5}" y="9" class="yl">m/s</text></svg>')
     last = rows[obs[-1][0]] if obs else None
     txt = (f"Latest analysis {nice_date(last['date'])}: {fmt_signed(last['u'], 1)} m/s against a {dt.date.fromisoformat(last['date']):%-d %B} mean of {fmt_signed(last['mean'], 1)} m/s"
@@ -699,6 +703,7 @@ p{margin:0}
 main{max-width:1320px;margin:0 auto;padding:0 var(--pad)}
 section{padding:2.75rem 0 3rem;border-top:1px solid var(--rule)}
 section:first-child{border-top:0;padding-top:2rem}
+#enso,#iod,#south,#tropics,#strat,#background,#methods{content-visibility:auto;contain-intrinsic-size:auto 1200px}
 .sh{display:grid;grid-template-columns:var(--lab) 1fr;gap:0 1.5rem;align-items:baseline;margin-bottom:1.5rem}
 .sh h2{font-size:1.125rem}
 .sh p{color:var(--ink2);max-width:78ch}
@@ -748,7 +753,8 @@ svg.ch .gl{stroke:var(--grid);stroke-width:1}
 svg.ch .zero{stroke:#8E959D;stroke-width:1}
 svg.ch .tk{stroke:#8E959D}
 svg.ch .band{fill:#EEF0F2}
-svg.ch .hit{fill:transparent}
+svg.ch .hit,svg .hz{fill:transparent}
+svg .hz{cursor:crosshair}
 svg.ch .hit:hover{fill:rgba(20,23,26,.07)}
 svg.ch .yt{font-size:10px;fill:var(--ink2);text-anchor:end}
 svg.ch .xt{font-size:10px;fill:var(--ink2)}
@@ -849,14 +855,20 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
 # which is slow on a mouse and never appears on a touch screen.
 TIP_JS = """
 (()=>{const t=document.getElementById('tip');let pinned=false;
-function show(el,x,y){t.textContent=el.getAttribute('data-tip');t.hidden=false;
+function text(e){const z=e.target.closest('[data-tips]');
+ if(z){const tips=z._t||(z._t=JSON.parse(z.getAttribute('data-tips')));const r=z.getBoundingClientRect();
+  const f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+  const i=z.getAttribute('data-mode')==='slot'?Math.min(tips.length-1,Math.floor(f*tips.length)):Math.round(f*(tips.length-1));
+  return tips[i];}
+ const el=e.target.closest('[data-tip]');return el?el.getAttribute('data-tip'):null;}
+function show(s,x,y){t.textContent=s;t.hidden=false;
  const w=t.offsetWidth,h=t.offsetHeight;let L=x+14,T=y+16;
  if(L+w>innerWidth-8)L=x-w-14; if(T+h>innerHeight-8)T=y-h-16;
  t.style.left=Math.max(8,L)+'px';t.style.top=Math.max(8,T)+'px';}
 document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||pinned)return;
- const el=e.target.closest('[data-tip]'); if(el)show(el,e.clientX,e.clientY); else t.hidden=true;});
-document.addEventListener('click',e=>{const el=e.target.closest('[data-tip]');
- if(el){pinned=true;show(el,e.clientX,e.clientY);} else {pinned=false;t.hidden=true;}});
+ const s=text(e); if(s)show(s,e.clientX,e.clientY); else t.hidden=true;},{passive:true});
+document.addEventListener('click',e=>{const s=text(e);
+ if(s){pinned=true;show(s,e.clientX,e.clientY);} else {pinned=false;t.hidden=true;}});
 addEventListener('scroll',()=>{pinned=false;t.hidden=true;},{passive:true});})();
 """
 
@@ -882,11 +894,12 @@ def png_size(rel):
     return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
 
 
-def img(rel, alt):
+def img(rel, alt, first=False):
     wh = png_size(rel)
     if not wh:
         return f'<p class="missing">Not available this week ({esc(rel)}).</p>'
-    return f'<img src="{esc(rel)}" alt="{esc(alt)}" width="{wh[0]}" height="{wh[1]}" loading="lazy">'
+    load = 'fetchpriority="high"' if first else 'loading="lazy" decoding="async"'
+    return f'<img src="{esc(rel)}" alt="{esc(alt)}" width="{wh[0]}" height="{wh[1]}" {load}>'
 
 
 def ext(key, alt):
@@ -924,7 +937,7 @@ page = f"""<!doctype html>
 
 <section id="now">
 <div class="now-top"><div><p class="reading"><b style="color:{sign_text(n34['value'])}">{fmt_signed(n34['value'], 2)} °C</b> relative Niño 3.4, week ending {nice_date(n34['as_of'])}<span>{fmt_signed(n34['change'], 2)} °C in four weeks · BoM El Niño threshold +0.8 °C</span></p><h1>{esc(head)}</h1></div><p class="lede">{esc(lede)}</p></div>
-<figure class="map wide"><div class="scrollx">{img("maps/drivers_map.png", "Map from the tropics to Antarctica showing sea surface temperature anomalies, with each climate driver labelled at the region it describes and its latest value")}</div>
+<figure class="map wide"><div class="scrollx">{img("maps/drivers_map.png", "Map from the tropics to Antarctica showing sea surface temperature anomalies, with each climate driver labelled at the region it describes and its latest value", first=True)}</div>
 <figcaption><b>{F()}</b> Every driver at a glance. Shading: sea surface temperature anomaly, mean of {esc(nice_date(sst_m.get('start', n34['as_of'])))}–{esc(nice_date(sst_m.get('end', n34['as_of'])))}, against the 1991–2020 daily mean. Boxes: Niño 3.4, the IOD's west and east poles (solid), and the Coral, Tasman, north-west and south-east Indian Ocean sea boxes (monthly values). Dashed line: Darwin–Tahiti, the SOI pressure pair. MJO: oval at the current phase's longitude (dashed when weak). Arrows: the westerly belt, drawn further south when SAM is positive (position schematic; sign from the index). Label colours: red warm/positive, blue cool/negative states, as named by each agency. Values are the same as in the table below. {SRC_("oisst", "rn34", "roni", "bomsoi", "ersst", "aao", "romi", "ozone", note=": map drawn here")}</figcaption></figure>
 </section>
 
