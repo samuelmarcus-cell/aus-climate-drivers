@@ -282,3 +282,11 @@ Caption type in secondary ink, max 80ch, 0.625rem below the figure; "Fig. n." in
 - **Sources**: every figure caption ends with a `.src` line linking each data source; diagrams say what they were drawn after. The "This week" table has a Source column.
 - **Drivers map (Fig. 1)**: the 7-day SST anomaly from 30°N to 70°S, 30°E–70°W, with each driver labelled where it acts: a bold name, then value lines in the state's colour on a white 90% box, with a thin ink leader to its box or point. Solid boxes for Niño 3.4 and the IOD poles; dashed for the monthly sea boxes; Darwin–Tahiti dashed for the SOI; a white oval for the MJO (dashed when weak); grey arrows for the westerly belt.
 - **Page order**: map, indicators at a glance (table and stacked rows), indicators in detail (data only, each section linking to its background), background (diagrams, evidence, papers, history), methods.
+
+## Additions (December 2026: tiles, chart type, sections)
+
+- **Driver tiles.** A strip of six cells under the headline (ENSO, SOI, IOD, SAM, MJO, polar vortex), divided by 1 px rules under a 2 px ink rule: no cards, fills or shadows. Each cell: uppercase key that links to its section, index name, value at 2rem/600 tabular, state in its state colour, change with ▲/▼/▬, a 40 px sparkline (threshold band, zero line, hover/tap values) and the span it covers. Six across; three below 1100 px; two on phones.
+- **Section readouts.** Each indicator section repeats its tiles as one line under the heading.
+- **Chart type.** Axis labels render at 12 px at any chart width: a script sets `--k` (rendered width / viewBox width) on every `svg.ch`, and label sizes are `calc(12px / var(--k))`. Wide weekly series are full width with a right-hand axis; on phones they scroll, opened at the latest week.
+- **Sections.** Top-level sections open with a 2 px ink rule, a 1.625rem heading and 4.5rem of space (2.75rem on phones). Background's sub-blocks keep the 1 px rule, so the hierarchy reads.
+- **Published charts.** CPC and ECMWF images are never enlarged past their own pixels, and open full size on click.

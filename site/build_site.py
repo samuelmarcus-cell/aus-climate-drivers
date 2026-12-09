@@ -1273,7 +1273,7 @@ page = f"""<!doctype html>
 </div>
 </section>
 </main>
-<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}); NASA (Ozone Watch); ECMWF (SEAS5 Niño plume, CC BY 4.0). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
+<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}); NASA (Ozone Watch); ECMWF (SEAS5 Niño plume, CC BY 4.0). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a> · <a href="https://github.com/samuelmarcus-cell/aus-climate-drivers">Code</a> (MIT)</span></footer>
 <div id="tip" hidden></div>
 <script>{TIP_JS}</script>
 </body>

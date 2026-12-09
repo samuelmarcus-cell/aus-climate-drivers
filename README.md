@@ -1,37 +1,50 @@
 # Australian Climate Drivers
 
+**Live page: https://samuelmarcus-cell.github.io/aus-climate-drivers/** (rebuilt every Tuesday morning, Australian time)
+
 A weekly one-page brief on the main climate drivers of Australian rainfall and temperature, for
 climate scientists: ENSO (with NOAA's outlook), the Indian Ocean Dipole, the Southern Annular Mode,
 the MJO, the stratospheric polar vortex and sea surface temperatures around Australia. The page opens
-with a map of every driver and its latest value, then the indicators, then the detail for each
-driver; background (diagrams, evidence and how past seasons played out) sits in its own section.
+with a strip of driver tiles (latest value, state, change and a sparkline each) and a map of every
+driver, then the indicator table, then the detail for each driver; background (diagrams, evidence and
+how past seasons played out) sits in its own section.
+
+It is an independent summary built from public data, not a Bureau of Meteorology or NOAA product, and
+the states it shows are not official declarations: for those, see the
+[Bureau's Climate Driver Update](https://www.bom.gov.au/climate/enso/).
 
 ## How it works
 
 ```
-pipeline/drivers_pipeline.py   downloads NOAA data, computes indices  ->  dashboard_data/*.json
+pipeline/drivers_pipeline.py   downloads the data, computes indices    ->  dashboard_data/*.json
 site/build_site.py             turns those JSON files into one page   ->  _site/index.html
 .github/workflows/update.yml   runs both every week and publishes to GitHub Pages
 ```
 
-Everything is plain Python (numpy and pandas for the pipeline, standard library for the page).
-Every download is a read-only HTTPS request to NOAA CPC or NOAA PSL.
+Everything is plain Python (numpy and pandas for the pipeline, matplotlib for the maps, standard
+library for the page). Every download is a read-only request to a public server: NOAA CPC and PSL,
+NCI (the Bureau's AGCD), the Bureau's anonymous FTP server (SOI), NASA Ozone Watch and ECMWF's
+open-charts API.
 
 ## Maps, forecasts and the stratosphere
 
 Two more scripts run after the main pipeline:
 
-- `pipeline/maps.py` draws the maps with matplotlib: the 7-day Indo-Pacific SST anomaly (OISST) and the SPCZ / ITCZ
-  positions on a GPCP rainfall-anomaly map. Coastlines come from OISST's own
-  land mask, so no map library is needed.
-- `pipeline/outlooks.py` reads NOAA CPC's official ENSO probability tables (RONI-based) and copies
-  CPC's NMME plume and Southern Hemisphere stratosphere charts (polar vortex area, heat flux,
-  polar stratospheric clouds, ozone hole), recording where each came from.
+- `pipeline/maps.py` draws the maps with matplotlib: the drivers map (7-day SST anomaly from OISST,
+  with each driver labelled where it acts) and a GPCP tropical rainfall-anomaly map. Coastlines come
+  from OISST's own land mask, so no map library is needed.
+- `pipeline/outlooks.py` reads NOAA CPC's official ENSO probability tables (RONI-based), copies CPC's
+  NMME plume and Southern Hemisphere stratosphere charts (polar vortex area, heat flux, polar
+  stratospheric clouds, ozone hole) and ECMWF's SEAS5 relative Niño 3.4 plume, and records where
+  each came from.
 
 The Bureau of Meteorology's AGCD rainfall (v1.0.3, CC BY-NC 4.0, read from NCI's public THREDDS server,
 1950–2024) is used for the history tables; NCI's copy ends in 2024. Recent Australian rainfall and temperature
-are not shown, because the Bureau's current analyses are not available to scripts. `outlooks.py` also reads the Bureau's monthly SOI from its public FTP server, NASA Ozone Watch's
-60°S, 10 hPa wind and a NASA GIBS satellite image.
+are not shown, because the Bureau's current analyses are not available to scripts. `outlooks.py` also reads the Bureau's monthly SOI from its public FTP server and NASA Ozone Watch's
+60°S, 10 hPa wind.
+
+If a source stops updating, the page flags the out-of-date values in the table and in a banner at the
+top rather than showing them as current.
 
 `site/schematics.py` draws the driver diagrams; `pipeline/dap.py` holds the OPeNDAP download helpers
 shared by the pipeline scripts.
@@ -60,7 +73,7 @@ open _site/index.html
 
 | Driver | Index | Source |
 | --- | --- | --- |
-| ENSO | Relative Niño 3.4 (weekly, computed here from OISST v2.1); NOAA's RONI, monthly relative Niño 3.4 and official outlook; NMME plume; traditional Niño 3.4 for comparison; SOI (NOAA CPC and the Bureau's Troup SOI) | NOAA CPC, NOAA PSL, Bureau of Meteorology |
+| ENSO | Relative Niño 3.4 (weekly, computed here from OISST v2.1); NOAA's RONI, monthly relative Niño 3.4 and official outlook; NMME and ECMWF SEAS5 plumes; traditional Niño 3.4 for comparison; SOI (NOAA CPC and the Bureau's Troup SOI) | NOAA CPC, NOAA PSL, ECMWF, Bureau of Meteorology |
 | IOD | Dipole Mode Index, weekly (OISST v2.1) and monthly (ERSSTv6), computed here | NOAA PSL |
 | SAM | Antarctic Oscillation index, monthly | NOAA CPC |
 | MJO | Real-time OLR MJO index (ROMI), plotted in RMM convention (x = PC2, y = −PC1) | NOAA PSL |
@@ -76,16 +89,34 @@ tropical-mean SST anomaly, rescaled to the traditional index's variance (L'Heure
 warming from inflating El Niño and hiding La Niña. The pipeline computes the scaling factor per calendar
 month from ERSSTv6 (1950–2020); its monthly relative index reproduces NOAA CPC's `Rnino34` series
 (r = 1.000, mean absolute difference 0.01 °C). The weekly relative index applies the same factors to
-OISST v2.1, so it can differ slightly from BoM's weekly value, which uses another SST analysis.
+OISST v2.1. In a strong event different SST analyses disagree by a few tenths of a degree, so the
+weekly index can differ from the Bureau's (GAMSSA) and from NOAA's monthly ERSST-based value; the
+page states the current gap.
 
 * Anomalies are from 1991–2020.
-* Thresholds: ENSO ±0.8 °C and IOD ±0.4 °C (Bureau of Meteorology, which needs values to stay beyond
-  them before declaring an event); SAM ±1 std (monthly) and ±0.5 (seasonal).
+* Thresholds: ENSO ±0.8 °C, IOD ±0.4 °C and SAM ±1 (monthly) are the Bureau's, applied here to NOAA's
+  indices (the Bureau needs values to stay beyond them before declaring an event); NOAA's own RONI
+  threshold is ±0.5 °C. This page's own choices are listed under Methods on the page.
 * ERSSTv5 was retired by NOAA/NCEI in June 2026; the pipeline uses ERSSTv6.
-* Not included: the subtropical ridge and blocking (their source, NCEP/NCAR Reanalysis 1, ended on
-  17 March 2026 when NCEP replaced CDAS with CORe); recent Australian rainfall and temperature (the
+* Not included: the subtropical ridge and blocking (their source, NCEP/NCAR Reanalysis 1, ended in
+  March 2026 when NCEP replaced CDAS with CORe); recent Australian rainfall and temperature (the
   Bureau's current analyses are not available to scripts, and only Bureau data is used for Australia).
 * bom.gov.au refuses automated requests; the Bureau's SOI comes from its public FTP server and AGCD
   (to 2024) from NCI.
 * The rainfall composites are simple averages with no significance test. ENSO and the IOD are not
   independent in spring, and long-term trends sit inside the averages. They are history, not a forecast.
+
+## Licence and data terms
+
+The code in this repository is released under the [MIT licence](LICENSE). The data it reads, and the
+charts it copies, keep their own terms:
+
+| Source | Terms |
+| --- | --- |
+| Bureau of Meteorology AGCD v1.0.3 (history tables and rainfall composites) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): non-commercial use, with attribution |
+| Bureau of Meteorology Troup SOI | [Bureau of Meteorology copyright](https://www.bom.gov.au/other/copyright.shtml) |
+| ECMWF SEAS5 Niño plume | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), © ECMWF ([terms](https://apps.ecmwf.int/datasets/licences/general/)) |
+| NOAA (CPC, PSL: OISST, ERSST, GPCP, ROMI, indices and charts) and NASA Ozone Watch | US Government works, public domain in the United States |
+| Public Sans (fonts) | [SIL Open Font License](https://github.com/uswds/public-sans/blob/develop/LICENSE.md) |
+
+Built by Samuel Marcus (Monash University; ARC Centre of Excellence for 21st Century Weather).
