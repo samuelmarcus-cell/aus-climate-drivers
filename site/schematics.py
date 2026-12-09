@@ -17,6 +17,7 @@ DEFS = ('<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth
 
 
 def _txt(x, y, s, size=10.5, anchor="middle", weight=400, color=INK):
+    size = max(11, round(size * 1.2, 1))       # legible at the width the diagrams are shown (about 650 px)
     return f'<text x="{x}" y="{y}" font-size="{size}" text-anchor="{anchor}" font-weight="{weight}" fill="{color}">{s}</text>'
 
 
@@ -53,7 +54,7 @@ def enso(state):
             loop = (f'<path d="M{x + 185} {sea - 30} C{x + 160} 40 {x + 70} 40 {x + 55} {sea - 30}" fill="none" stroke="{INK}" stroke-width="1.4" marker-end="url(#ah)"/>'
                     f'<path d="M{x + 200} {sea - 8} L{x + 150} {sea - 8}" fill="none" stroke="{INK}" stroke-width="1.2" marker-end="url(#ah)"/>'
                     + _cloud(x + 190, 66) + _txt(x + 175, sea - 14, "Weak trades", 9.5, color=INK)
-                    + _txt(x + 58, 44, "Sinking: drier Australia", 9, color=INK2))
+                    + _txt(x + 46, 34, "Sinking: drier Australia", 9, "start", color=INK2))
         labels = (_txt(x + 20, 229 - 6, "Aus", 8.5, color=INK2) + _txt(x + 280, 229 - 6, "S Am", 8.5, color=INK2)
                   + _txt(x + 150, (th_w + th_e) / 2 + 14, "thermocline", 8.5, color=INK2))
         return land + warm + cold + hot + th + loop + labels
@@ -86,8 +87,8 @@ def iod(state):
         else:
             air = (_cloud(x + 215, 66) + f'<path d="M{x + 65} {sea - 8} L{x + 195} {sea - 8}" stroke="{INK}" stroke-width="2" marker-end="url(#ah)"/>'
                    + _txt(x + 130, sea - 14, "Westerly anomaly", 9.5) + _txt(x + 215, 44, "Moisture toward Australia", 9, color=INK2))
-        labels = (_txt(x + 20, 223, "Africa", 8.5, color=INK2) + _txt(x + 280, 223, "Indonesia", 8.5, color=INK2)
-                  + _txt(x + 85, sea + 36, "west pole", 8.5, color=INK2) + _txt(x + 215, sea + 36, "east pole", 8.5, color=INK2))
+        labels = (_txt(x + 20, 223, "Africa", 8.5, color=INK2) + _txt(x + 297, 223, "Indonesia", 8.5, "end", color=INK2)
+                  + _txt(x + 87, sea + 18, "west pole", 8.5, color="#fff", weight=600) + _txt(x + 213, sea + 18, "east pole", 8.5, color="#fff", weight=600))
         return land + ocean + th + air + labels
 
     svg = (f'<svg viewBox="0 0 620 232" role="img" class="sch" aria-label="Schematic of positive and negative Indian Ocean Dipole">{DEFS}'
@@ -156,26 +157,26 @@ def stratosphere():
     p = [f'<svg viewBox="0 0 {W} {H}" role="img" class="sch" aria-label="Schematic of the Antarctic polar vortex and its link to the surface">{DEFS}',
          f'<rect x="20" y="30" width="{W - 40}" height="{trop - 30}" fill="#F4F5F6"/>',
          f'<path d="M20 {trop} Q{W / 2} {trop - 30} {W - 20} {trop - 45}" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="4 3"/>',
-         _txt(W - 24, trop - 52, "tropopause", 8.5, "end", color=INK2),
+         _txt(330, 110, "tropopause", 8.5, "start", color=INK2),
          _txt(30, 46, "Stratosphere (10–50 km)", 9.5, "start", 600), _txt(30, trop + 22, "Troposphere", 9.5, "start", 600),
          f'<rect x="20" y="{H - 20}" width="{W - 40}" height="6" fill="{LAND}"/>',
          _txt(28, H - 26, "South Pole", 8.5, "start", color=INK2), _txt(W - 28, H - 26, "Equator", 8.5, "end", color=INK2),
          # vortex jet core near 60S, ~30 km
          f'<ellipse cx="190" cy="82" rx="46" ry="26" fill="{COOL2}" stroke="{COOL}" stroke-width="1.2"/>',
          f'<circle cx="190" cy="82" r="7" fill="none" stroke="{INK}" stroke-width="1.4"/><circle cx="190" cy="82" r="1.8" fill="{INK}"/>',
-         _txt(190, 124, "Polar vortex jet (~60°S)", 9, color=INK),
+         _txt(172, 124, "Polar vortex jet (~60°S)", 9, color=INK),
          # ozone hole over the pole inside the vortex
          f'<ellipse cx="80" cy="86" rx="40" ry="16" fill="none" stroke="{WARM}" stroke-width="1.2" stroke-dasharray="3 2"/>',
          _txt(80, 66, "Ozone hole (spring)", 9, color=WARM),
          # planetary waves propagating up from the troposphere
          f'<path d="M480 {trop + 40} q10 -12 0 -24 q-10 -12 0 -24 q10 -12 0 -24 q-10 -12 0 -24 q8 -10 -14 -22" fill="none" stroke="{INK}" stroke-width="1.4" marker-end="url(#ah)"/>',
-         _txt(500, 62, "Planetary waves", 9, "start", 600),
-         _txt(500, 74, "(heat flux) rise and", 9, "start", color=INK2),
-         _txt(500, 86, "weaken the vortex", 9, "start", color=INK2),
+         _txt(498, 56, "Planetary waves", 9, "start", 600),
+         _txt(498, 69, "(heat flux) rise and", 9, "start", color=INK2),
+         _txt(498, 82, "weaken the vortex", 9, "start", color=INK2),
          # downward coupling
          f'<path d="M248 98 L248 {trop + 36}" fill="none" stroke="{INK}" stroke-width="1.6" marker-end="url(#ah)"/>',
-         _txt(260, trop + 30, "Strong late vortex → positive SAM;", 9, "start"),
-         _txt(260, trop + 42, "weak or early breakdown → negative SAM", 9, "start", color=INK2),
+         _txt(260, trop + 28, "Strong late vortex → positive SAM;", 9, "start"),
+         _txt(260, trop + 41, "weak or early breakdown → negative SAM", 9, "start", color=INK2),
          _txt(260, trop + 54, "(spring to early summer, weeks to months later)", 9, "start", color=INK2),
          "</svg>"]
     return "".join(p)
