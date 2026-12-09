@@ -11,7 +11,5 @@ jobs:
     steps:
       - run: |
           F=ftp://ftp.bom.gov.au/anon/home/ncc/www
-          for p in drought/3month/ drought/colour/ drought/month/ awap/nswdpi/; do
-            echo "=== $p"; curl -s --max-time 60 --list-only "$F/$p" | head -25; done
-          for d in $(curl -s --max-time 60 --list-only "$F/drought/3month/" | head -8); do echo "=== drought/3month/$d"; curl -s --max-time 60 --list-only "$F/drought/3month/$d/" | tail -8; done
-          for d in $(curl -s --max-time 60 --list-only "$F/drought/colour/" | head -8); do echo "=== drought/colour/$d"; curl -s --max-time 60 --list-only "$F/drought/colour/$d/" | tail -8; done
+          for n in 1 2 3; do echo "=== latest$n.ps"; curl -s --max-time 60 "$F/drought/colour/latest$n.ps" | strings | grep -iE "deficien|month|period|to [0-9]|[0-9]{1,2} [A-Z][a-z]+ 20" | head -12
+            curl -s --max-time 60 -o l.gif "$F/drought/colour/latest$n.gif"; file l.gif; done
