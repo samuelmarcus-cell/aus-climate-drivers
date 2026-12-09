@@ -68,14 +68,14 @@ def sparkline(vals, lo, hi, color):
 def shade(v, scale=60):
     """Brown (dry) to teal (wet) fill for a % rainfall anomaly, with a readable text colour."""
     if v is None:
-        return "#ECE7DC", MUTED
+        return "#EDF0F2", MUTED
     t = max(-1, min(1, v / scale))
     if t < 0:
         k = -t
-        bg = f"rgb({round(245 - 70 * k)},{round(240 - 110 * k)},{round(230 - 160 * k)})"
+        bg = f"rgb({round(242 - 67 * k)},{round(243 - 113 * k)},{round(244 - 174 * k)})"
     else:
         k = t
-        bg = f"rgb({round(240 - 200 * k)},{round(242 - 112 * k)},{round(238 - 78 * k)})"
+        bg = f"rgb({round(242 - 202 * k)},{round(243 - 113 * k)},{round(244 - 84 * k)})"
     return bg, "#FFFFFF" if k > 0.65 else INK
 
 
@@ -138,7 +138,7 @@ wk = [r["nino34"] for r in nino[-52:]]
 lo, hi, H = min(-1.5, min(wk) - 0.3), max(3, max(wk) + 0.5), 260
 hero_svg = (f'<svg viewBox="0 0 1000 {H}" preserveAspectRatio="none" role="img" '
             f'aria-label="Weekly Niño 3.4 anomaly over the last 52 weeks" class="hero">'
-            f'<rect x="0" y="{y_of(0.8, lo, hi, H):.1f}" width="1000" height="{y_of(-0.8, lo, hi, H) - y_of(0.8, lo, hi, H):.1f}" fill="#EBE5D8"/>'
+            f'<rect x="0" y="{y_of(0.8, lo, hi, H):.1f}" width="1000" height="{y_of(-0.8, lo, hi, H) - y_of(0.8, lo, hi, H):.1f}" fill="#E7ECF0"/>'
             f'<line x1="0" x2="1000" y1="{y_of(0, lo, hi, H):.1f}" y2="{y_of(0, lo, hi, H):.1f}" class="zero"/>'
             f'<path d="{area_path(wk, 1000, H, lo, hi, lambda v: v)}" fill="{WARM if wk[-1] >= 0 else COOL}" fill-opacity=".12"/>'
             f'<path d="{line_path(wk, 1000, H, lo, hi)}" fill="none" stroke="{WARM if wk[-1] >= 0 else COOL}" stroke-width="2.5" '
@@ -151,7 +151,7 @@ hero_color = WARM if n34["value"] >= 0 else COOL
 # Driver cards
 # ---------------------------------------------------------------------------
 def tag_style(kind):
-    return {"warm": ("#F4DCD5", "#8A2E1F"), "cool": ("#D8E6F1", "#1F4F73")}.get(kind, ("#E8E3D7", "#4A515B"))
+    return {"warm": ("#F4DCD5", "#8A2E1F"), "cool": ("#D8E6F1", "#1F4F73")}.get(kind, ("#E8ECEF", "#4A515B"))
 
 
 def card(label, value, unit, tag, kind, color, spark, note):
@@ -226,10 +226,10 @@ R = max(3, math.ceil(max(max(abs(a), abs(b)) for a, b in track) + 0.3))
 labels = [(1, -0.87, 0.4), (2, -0.4, 0.92), (3, 0.33, 0.92), (4, 0.83, 0.4), (5, 0.83, -0.3), (6, 0.33, -0.83), (7, -0.4, -0.83), (8, -0.87, -0.3)]
 mjo_svg = (f'<svg viewBox="{-R - .3} {-R - .3} {2 * R + .6} {2 * R + .6}" role="img" class="mjo" '
            f'aria-label="MJO phase diagram of the last 40 days, now in phase {mjo[-1]["phase"]}">'
-           f'<rect x="{-R}" y="{-R}" width="{2 * R}" height="{2 * R}" fill="none" stroke="#D9D2C3" stroke-width=".02"/>'
-           + "".join(f'<line x1="{a}" y1="{b}" x2="{c}" y2="{d}" stroke="#D9D2C3" stroke-width=".02"/>'
+           f'<rect x="{-R}" y="{-R}" width="{2 * R}" height="{2 * R}" fill="none" stroke="#D3DAE0" stroke-width=".02"/>'
+           + "".join(f'<line x1="{a}" y1="{b}" x2="{c}" y2="{d}" stroke="#D3DAE0" stroke-width=".02"/>'
                      for a, b, c, d in [(-R, 0, R, 0), (0, -R, 0, R), (-R, -R, R, R), (-R, R, R, -R)])
-           + '<circle cx="0" cy="0" r="1" fill="#F5F2EA" stroke="#A9A08E" stroke-width=".025"/>'
+           + '<circle cx="0" cy="0" r="1" fill="#F7F9FA" stroke="#9AA5AF" stroke-width=".025"/>'
            + f'<path d="{" ".join(("M" if i == 0 else "L") + f"{a:.3f} {b:.3f}" for i, (a, b) in enumerate(track))}" fill="none" stroke="{COOL}" stroke-width=".05" stroke-linejoin="round"/>'
            + f'<circle cx="{track[-1][0]:.3f}" cy="{track[-1][1]:.3f}" r=".14" fill="{WARM}"/>'
            + "".join(f'<text x="{x * R:.2f}" y="{y * R:.2f}" font-size="{R * .11:.2f}" fill="{MUTED}" text-anchor="middle">{p}</text>' for p, x, y in labels)
@@ -290,46 +290,46 @@ SAM_C = ["Positive SAM", "Neutral", "Negative SAM"]
 # ---------------------------------------------------------------------------
 CSS = """
 *{box-sizing:border-box}
-body{margin:0;background:#F5F2EA;color:#16212B;font-family:'Inter',system-ui,sans-serif;font-size:15px;line-height:1.55}
+body{margin:0;background:#F7F9FA;color:#16212B;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:15px;line-height:1.55}
 a{color:#2C6E9E}a:hover{color:#16212B}
 .wrap{max-width:1200px;margin:0 auto;padding:56px 32px 72px;display:flex;flex-direction:column;gap:56px}
-.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
-.serif{font-family:'Newsreader',Georgia,serif;font-weight:400}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.serif{font-family:'Archivo',system-ui,sans-serif;font-weight:600;letter-spacing:-.01em}
 .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5B6470}
-header{display:flex;flex-direction:column;gap:20px;border-bottom:1px solid #D9D2C3;padding-bottom:40px}
+header{display:flex;flex-direction:column;gap:20px;border-bottom:1px solid #D3DAE0;padding-bottom:40px}
 .mast{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
-h1{margin:0;font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:clamp(40px,6vw,76px);line-height:1.02;letter-spacing:-.02em;max-width:19ch}
-h2{margin:0;font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:32px}
-h3{margin:0;font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:26px}
+h1{margin:0;font-family:'Archivo',system-ui,sans-serif;font-weight:600;font-size:clamp(40px,6vw,76px);line-height:1.02;letter-spacing:-.02em;max-width:19ch}
+h2{margin:0;font-family:'Archivo',system-ui,sans-serif;font-weight:600;font-size:32px}
+h3{margin:0;font-family:'Archivo',system-ui,sans-serif;font-weight:600;font-size:26px}
 .lede{margin:0;max-width:62ch;font-size:18px;color:#3A4450}
 .herorow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:40px;align-items:end}
 .herorow figure{margin:0;grid-column:span 2;min-width:0}
 .bignum{font-size:120px;line-height:.9;letter-spacing:-.03em}
 svg.hero{width:100%;height:240px;display:block;overflow:visible}
-svg .zero{stroke:#A9A08E;stroke-width:1;vector-effect:non-scaling-stroke}
+svg .zero{stroke:#9AA5AF;stroke-width:1;vector-effect:non-scaling-stroke}
 figcaption,.axis{display:flex;justify-content:space-between;font-size:12px;color:#5B6470;margin-top:8px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
-.card{background:#FBF9F4;border:1px solid #E3DDD0;border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card{background:#FFFFFF;border:1px solid #DCE2E7;border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .card-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
 .card-val{display:flex;align-items:baseline;gap:8px}.big{font-size:44px;line-height:1}.unit{font-size:13px;color:#5B6470}
-svg.spark{width:100%;height:56px;display:block}svg.spark .zero{stroke:#D9D2C3}
+svg.spark{width:100%;height:56px;display:block}svg.spark .zero{stroke:#D3DAE0}
 .note{margin:0;font-size:14px;color:#3A4450}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:20px}
-.panel{background:#FBF9F4;border:1px solid #E3DDD0;border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:#FFFFFF;border:1px solid #DCE2E7;border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px;min-width:0}
 svg.oni{width:100%;height:220px;display:block}
-svg.mjo{width:100%;max-width:300px;aspect-ratio:1;display:block;margin:0 auto}svg.mjo text{font-family:Inter,sans-serif}
+svg.mjo{width:100%;max-width:300px;aspect-ratio:1;display:block;margin:0 auto}svg.mjo text{font-family:"IBM Plex Sans",sans-serif}
 .secthead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:12px}
-.scroll{overflow-x:auto;background:#FBF9F4;border:1px solid #E3DDD0;border-radius:14px;padding:20px}
+.scroll{overflow-x:auto;background:#FFFFFF;border:1px solid #DCE2E7;border-radius:14px;padding:20px}
 .heat{display:grid;gap:4px;min-width:760px}.mth{font-size:11px;color:#5B6470;text-align:center}
 .reg{font-size:14px;align-self:center}.hc{font-size:12px;text-align:center;padding:10px 0;border-radius:6px}
 .histgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:32px}
 .hist{display:grid;gap:6px;min-width:420px}.hh{font-size:12px;color:#5B6470;text-align:center;align-self:end}
 .hcell{padding:16px 8px;border-radius:10px;text-align:center}.hcell.now{outline:2px solid #16212B;outline-offset:-2px}
 .hv{font-size:28px;line-height:1}.hn{font-size:11px;margin-top:4px;opacity:.85}
-details{background:#FBF9F4;border:1px solid #E3DDD0;border-radius:14px;padding:20px}
+details{background:#FFFFFF;border:1px solid #DCE2E7;border-radius:14px;padding:20px}
 details summary{cursor:pointer;font-weight:600}details ul{margin:12px 0 0;padding-left:1.2em;color:#3A4450}
-footer{border-top:1px solid #D9D2C3;padding-top:24px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;font-size:13px;color:#5B6470}
+footer{border-top:1px solid #D3DAE0;padding-top:24px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;font-size:13px;color:#5B6470}
 @media (max-width:640px){.wrap{padding:32px 18px 48px;gap:40px}.bignum{font-size:88px}.herorow figure{grid-column:auto}}
 """
 
@@ -342,7 +342,7 @@ page = f"""<!doctype html>
 <title>Australian Climate Drivers · Weekly brief</title>
 <meta name="description" content="{esc(head)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>{CSS}</style>
 </head>
 <body>
