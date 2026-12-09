@@ -8,10 +8,6 @@ dashboard_data/maps.json:
 
   sst_indopacific.png   7-day mean SST anomaly, Indian and Pacific Oceans (NOAA OISST v2.1),
                         with the Niño 3.4 box, the two IOD poles and the Tasman and Coral Sea boxes
-  rain_aus_1m.png       Australian rainfall, percent of the 1991-2020 mean, latest month (NOAA PREC/L)
-  rain_aus_3m.png       the same for the latest three months
-  temp_aus_1m.png       Australian mean air temperature anomaly, latest month (NOAA GHCN-CAMS)
-  temp_aus_3m.png       the same for the latest three months
   convergence.png       GPCP rainfall anomaly for the latest month with the SPCZ and ITCZ
                         positions (latitude of maximum rainfall) against their 1991-2020 positions
 
@@ -28,7 +24,7 @@ from matplotlib.colors import BoundaryNorm, ListedColormap
 import cmocean
 from scipy.ndimage import zoom
 
-from dap import dap_coord, dap_grid, idx_range, days_since_1800, hours_since_1800
+from dap import dap_coord, dap_grid, idx_range, days_since_1800
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "dashboard_data"
 CACHE = sys.argv[2] if len(sys.argv) > 2 else "cache"
@@ -180,115 +176,7 @@ meta["sst"] = {"start": week_start.isoformat(), "end": week_end.isoformat(), "bo
 
 
 # ---------------------------------------------------------------------------
-# 2. Australian rainfall, percent of the 1991-2020 mean (NOAA PREC/L 0.5 degree)
-# ---------------------------------------------------------------------------
-AUS = (111, 155, -44.5, -9.5)
-
-
-def aus_axes(title):
-    fig, ax = plt.subplots(figsize=(5.2, 4.6))
-    ax.set_title(title, loc="left", fontsize=9, fontweight=600, color=INK, pad=6)
-    return fig, ax
-
-
-PR, PRL = "precl/0.5deg/precip.mon.mean.0.5x0.5.nc", "precl/0.5deg/precip.mon.ltm.0.5x0.5.1991-2020.nc"
-plat, plon = dap_coord(PR, "lat"), dap_coord(PR, "lon")
-ptime = hours_since_1800(dap_coord(PR, "time"))
-p0, p1 = idx_range(plat, AUS[2], AUS[3])
-q0, q1 = idx_range(plon, AUS[0], AUS[1])
-nt = len(ptime)
-prec = dap_grid(PR, "precip", [f"{nt - 3}:{nt - 1}", f"{p0}:{p1}", f"{q0}:{q1}"])          # mm/day
-pltm = dap_grid(PRL, "precip", ["0:11", f"{p0}:{p1}", f"{q0}:{q1}"])
-rlat, rlon = plat[p0:p1 + 1], plon[q0:q1 + 1]
-pm = [d.month for d in ptime[nt - 3:]]
-days = [((dt.date(d.year + d.month // 12, d.month % 12 + 1, 1)) - dt.date(d.year, d.month, 1)).days for d in ptime[nt - 3:]]
-tot = sum(prec[k] * days[k] for k in range(3))
-norm_tot = sum(pltm[pm[k] - 1] * days[k] for k in range(3))
-pct3 = 100 * tot / norm_tot
-pct1 = 100 * prec[2] / pltm[pm[2] - 1]
-dry1 = pltm[pm[2] - 1] * days[2] < 5                  # normal total under 5 mm: percent not meaningful
-dry3 = norm_tot < 15
-
-rain_levels = [0, 20, 40, 60, 80, 90, 110, 125, 150, 200, 300, 400]
-rain_cmap = ListedColormap(plt.get_cmap("BrBG")(np.linspace(0.04, 0.96, len(rain_levels) - 1)))
-rain_cmap.set_over("#00332E")
-rain_norm = BoundaryNorm(rain_levels, rain_cmap.N)
-
-
-def rain_map(pct, dry, title, name):
-    fig, ax = aus_axes(title)
-    sea = ~land_on(rlat, rlon)
-    pc = ax.pcolormesh(rlon, rlat, np.where(dry | sea, np.nan, pct), cmap=rain_cmap, norm=rain_norm, shading="nearest",
-                       zorder=1, rasterized=True)
-    ax.contourf(rlon, rlat, np.where(dry & ~sea & ~np.isnan(pct), 1.0, 0.0), levels=[0.5, 1.5], colors="none",
-                hatches=["/////"], zorder=1.5)
-    coast(ax, *AUS, fill=False)
-    frame(ax, *AUS, 10, 10)
-    ax.set_facecolor("white")
-    cb = fig.colorbar(pc, ax=ax, orientation="horizontal", fraction=0.05, pad=0.08, aspect=40,
-                      ticks=rain_levels[:-1], extend="max")
-    cb.outline.set_linewidth(0.4)
-    cb.ax.tick_params(labelsize=6.5, length=2)
-    cb.set_label("Percent of 1991–2020 mean (hatched: normal total under 5 mm a month, too dry to compare)", fontsize=7, color=INK2)
-    save(fig, name)
-
-
-m1 = ptime[nt - 1]
-m3 = ptime[nt - 3]
-rain_map(pct1, dry1, f"Rainfall, {m1:%B %Y}", "rain_aus_1m")
-rain_map(pct3, dry3, f"Rainfall, {m3:%B}–{m1:%B %Y}", "rain_aus_3m")
-meta["rain"] = {"month": m1.strftime("%Y-%m"), "first_of_3": m3.strftime("%Y-%m"),
-                "source": "NOAA PREC/L 0.5°, percent of the 1991–2020 mean"}
-
-
-# ---------------------------------------------------------------------------
-# 3. Australian mean temperature anomaly (NOAA GHCN-CAMS 0.5 degree); 1991-2020 climatology cached
-# ---------------------------------------------------------------------------
-GT = "ghcncams/air.mon.mean.nc"
-glat, glon = dap_coord(GT, "lat"), dap_coord(GT, "lon")
-gtime = hours_since_1800(dap_coord(GT, "time"))
-g0, g1 = idx_range(glat, AUS[2], AUS[3])
-h0, h1 = idx_range(glon, AUS[0], AUS[1])
-clim_path = os.path.join(CACHE, "ghcncams_aus_clim_1991_2020.npz")
-if os.path.exists(clim_path):
-    tclim = np.load(clim_path)["clim"]
-else:
-    i0 = next(i for i, d in enumerate(gtime) if d.year == 1991)
-    parts = [dap_grid(GT, "air", [f"{s}:{min(s + 59, i0 + 359)}", f"{g0}:{g1}", f"{h0}:{h1}"]) for s in range(i0, i0 + 360, 60)]
-    allm = np.concatenate(parts)
-    tclim = np.stack([np.nanmean(allm[k::12], axis=0) for k in range(12)])     # starts in January
-    np.savez_compressed(clim_path, clim=tclim)
-ng = len(gtime)
-tair = dap_grid(GT, "air", [f"{ng - 3}:{ng - 1}", f"{g0}:{g1}", f"{h0}:{h1}"])
-tm = [d.month for d in gtime[ng - 3:]]
-tan = np.stack([tair[k] - tclim[tm[k] - 1] for k in range(3)])
-tlat, tlon = glat[g0:g1 + 1], glon[h0:h1 + 1]
-t_levels = np.arange(-3, 3.01, 0.5)
-t_norm = BoundaryNorm(t_levels, cmocean.cm.balance.N, extend="both")
-
-
-def temp_map(an, title, name):
-    fig, ax = aus_axes(title)
-    an = np.where(land_on(tlat, tlon), an, np.nan)
-    pc = ax.pcolormesh(tlon, tlat, an, cmap=cmocean.cm.balance, norm=t_norm, shading="nearest", zorder=1, rasterized=True)
-    coast(ax, *AUS, fill=False)
-    frame(ax, *AUS, 10, 10)
-    cb = fig.colorbar(pc, ax=ax, orientation="horizontal", fraction=0.05, pad=0.08, aspect=40, ticks=t_levels[::2])
-    cb.outline.set_linewidth(0.4)
-    cb.ax.tick_params(labelsize=6.5, length=2)
-    cb.set_label("Mean air temperature anomaly, °C (1991–2020 base)", fontsize=7, color=INK2)
-    save(fig, name)
-
-
-tm1, tm3 = gtime[ng - 1], gtime[ng - 3]
-temp_map(tan[2], f"Temperature, {tm1:%B %Y}", "temp_aus_1m")
-temp_map(np.nanmean(tan, axis=0), f"Temperature, {tm3:%B}–{tm1:%B %Y}", "temp_aus_3m")
-meta["temp"] = {"month": tm1.strftime("%Y-%m"), "first_of_3": tm3.strftime("%Y-%m"),
-                "source": "NOAA GHCN-CAMS 0.5°, anomaly against the 1991–2020 monthly mean (computed here)"}
-
-
-# ---------------------------------------------------------------------------
-# 4. Convergence zones: GPCP rainfall anomaly and the latitude of maximum rainfall at each longitude
+# 2. Convergence zones: GPCP rainfall anomaly and the latitude of maximum rainfall at each longitude
 # ---------------------------------------------------------------------------
 GP, GPL = "gpcp/precip.mon.mean.nc", "gpcp/precip.mon.ltm.1991-2020.nc"
 klat, klon = dap_coord(GP, "lat"), dap_coord(GP, "lon")

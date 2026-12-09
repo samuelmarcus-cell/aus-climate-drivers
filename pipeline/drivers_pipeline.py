@@ -334,11 +334,8 @@ for line in get(U_ROMI).splitlines()[-120:]:
 write("mjo_daily", mjo, U_ROMI + " (last 120 days)")
 
 # ---------------------------------------------------------------------------
-# 8. Australian rainfall: PREC/L 0.5 deg land precipitation (mm/day monthly means)
+# 8. Australian regions (approximations of Bureau of Meteorology regions), used for the AGCD history tables
 # ---------------------------------------------------------------------------
-PR = "precl/0.5deg/precip.mon.mean.0.5x0.5.nc"
-
-
 def region_masks(lat, lon):
     LA, LO = np.meshgrid(lat, lon, indexing="ij")
     return {   # approximations of Bureau of Meteorology regions
@@ -351,31 +348,7 @@ def region_masks(lat, lon):
     }
 
 
-def regional(ds, var, first_year, key):
-    lat, lon, tm = dap_coord(ds, "lat"), dap_coord(ds, "lon"), dap_coord(ds, "time")
-    dates = pd.DatetimeIndex(hours_since_1800(tm))
-    a0, a1 = idx_range(lat, -44, -10.5)
-    b0, b1 = idx_range(lon, 112, 154)
-    gl, gn = lat[a0:a1 + 1], lon[b0:b1 + 1]
-    masks = region_masks(gl, gn)
-    red = lambda g: {n: float(area_mean(np.where(m, g, np.nan), gl)) for n, m in masks.items()}
-    out = cached_series(key, ds, var, dates, int(np.searchsorted(dates, pd.Timestamp(f"{first_year}-01-01"))),
-                        [f"{a0}:{a1}", f"{b0}:{b1}"], red, chunk=60, refresh=REFRESH_MONTHS)
-    return out, list(masks)
-
-
-rain_daily_rate, REGION_NAMES = regional(PR, "precip", 1950, "precl_regions")   # mm/day monthly means
-reg_m = {n: rain_daily_rate[n] * rain_daily_rate.index.days_in_month for n in REGION_NAMES}   # mm/month
-
-# recent months: % of 1991-2020 calendar-month mean
-recent = []
-for name, s in reg_m.items():
-    base = s[(s.index.year >= CLIM[0]) & (s.index.year <= CLIM[1])]
-    clim = base.groupby(base.index.month).mean()
-    for d in s.index[-18:]:
-        recent.append({"date": d.strftime("%Y-%m-15"), "region": name, "rain_mm": rnd(s[d], 1),
-                       "anom_pct": rnd(100 * (s[d] / clim[d.month] - 1), 0)})
-write("rain_recent", recent, f"{THREDDS}{PR} (last 18 months; % departure from 1991-2020 monthly mean)")
+REGION_NAMES = list(region_masks(np.zeros(1), np.zeros(1)))
 
 # ---------------------------------------------------------------------------
 # 8a. Convergence zones from GPCP v2.3 monthly precipitation (2.5 deg, 1979-present)
@@ -412,18 +385,6 @@ conv_rows = [{"date": d.strftime("%Y-%m-15"), "spcz_lat": rnd(spcz[d], 1), "spcz
 write("convergence_zones", conv_rows, f"{THREDDS}{GP} (latitude in degrees, negative = south; anomaly vs 1991-2020 "
       "monthly mean, positive = north of normal)")
 
-# ---------------------------------------------------------------------------
-# 8b. Australian temperature: GHCN-CAMS 0.5 deg monthly 2 m air temperature over land (Fan & van den Dool 2008)
-# ---------------------------------------------------------------------------
-GT = "ghcncams/air.mon.mean.nc"
-tair, _ = regional(GT, "air", 1991, "ghcncams_regions")
-temp_recent = []
-for name in REGION_NAMES:
-    s_t = monthly_anom(tair[name])
-    for d in s_t.index[-18:]:
-        temp_recent.append({"date": d.strftime("%Y-%m-15"), "region": name, "anom_c": rnd(s_t[d], 1)})
-write("temp_recent", temp_recent, f"{THREDDS}{GT} (land 2 m air temperature; anomaly from 1991-2020 monthly mean, deg C)")
-
 # seasonal totals; DJF labelled by the year of its January
 SEAS4 = {"DJF": [12, 1, 2], "MAM": [3, 4, 5], "JJA": [6, 7, 8], "SON": [9, 10, 11]}
 
@@ -431,8 +392,7 @@ SEAS4 = {"DJF": [12, 1, 2], "MAM": [3, 4, 5], "JJA": [6, 7, 8], "SON": [9, 10, 1
 # ---------------------------------------------------------------------------
 # 8c. Bureau of Meteorology AGCD rainfall (v1.0.3, 0.05 degree, on NCI), 1950-2024, for the history tables
 # ---------------------------------------------------------------------------
-# AGCD is the Bureau's official gridded analysis. NCI's public copy is a fixed release that ends in
-# 2024, so the live maps and recent months stay on NOAA PREC/L; the history composites use AGCD.
+# AGCD is the Bureau's official gridded analysis. NCI's public copy is a fixed release that ends in 2024.
 # Licence: CC BY-NC 4.0, Australian Bureau of Meteorology. Sampled every 10th point (0.5 degrees);
 # ocean cells (stored as 0 mm) are masked with the OISST land mask used for the maps.
 AGCD = "https://thredds.nci.org.au/thredds/dodsC/zv2/agcd/v1-0-3/precip/total/r005/01month/agcd_v1_precip_total_r005_monthly_{y}.nc"
@@ -462,17 +422,6 @@ if need:
     agcd = agcd[~agcd.index.duplicated(keep="last")].sort_index()
     agcd.to_csv(agcd_path)
 print(f"  agcd_regions: {len(need)} year(s) downloaded, {len(agcd)} months in cache")
-
-# How closely NOAA PREC/L (used for the live maps and recent months) follows AGCD, 1991-2020
-agcd_check = []
-for n in REGION_NAMES:
-    a = agcd[n][(agcd.index.year >= 1991) & (agcd.index.year <= 2020)]
-    b = reg_m[n].reindex(a.index)
-    ok = a.notna() & b.notna()
-    agcd_check.append({"region": n, "r_monthly": rnd(np.corrcoef(a[ok], b[ok])[0, 1], 3),
-                       "mean_ratio_noaa_to_agcd": rnd(b[ok].mean() / a[ok].mean(), 3)})
-    print(f"  PREC/L vs AGCD, {n}: r = {agcd_check[-1]['r_monthly']}, mean ratio {agcd_check[-1]['mean_ratio_noaa_to_agcd']}")
-write("agcd_check", agcd_check, f"{AGCD} (Bureau of Meteorology AGCD v1.0.3, CC BY-NC 4.0) vs {THREDDS}{PR}; monthly regional totals 1991-2020")
 
 
 def seasonal(series, how="sum"):

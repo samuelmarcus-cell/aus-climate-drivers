@@ -105,8 +105,6 @@ rn34_m = load("rnino34_monthly")
 soi_m = load("soi")
 sam = load("sam_monthly")
 mjo = load("mjo_daily")
-rain = load("rain_recent")
-temp = load("temp_recent")
 comp = {r["key"]: r for r in load("rain_composites")}
 classes = {r["driver"]: r["class"] for r in load("current_classes")}
 seas = load("seas_monthly")
@@ -120,12 +118,6 @@ def load_opt(name):
 
 
 maps = load_opt("maps.json")
-try:
-    _ac = {r["region"]: r for r in load("agcd_check")}
-    agcd_sentence = ("over 1991–2020 their monthly regional totals correlate with AGCD at r = "
-                     + ", ".join(f"{_ac[k]['r_monthly']:.2f} ({k.replace(' Australia', '')})" for k in _ac) + ".")
-except Exception:
-    agcd_sentence = "the two are compared in data/agcd_check.json."
 outl = load_opt("outlooks.json")
 
 n34 = status["Relative Niño 3.4, weekly"]
@@ -535,36 +527,6 @@ table_html = ('<table class="tw"><thead><tr><th scope="col">Driver</th><th scope
 
 
 # ---------------------------------------------------------------------------
-# Australian rainfall and temperature, region x month (same strip grammar)
-# ---------------------------------------------------------------------------
-def region_grid(rows, key, nd, scale, stops, label, fmt_tip):
-    months = sorted({r["date"] for r in rows})[-12:]
-    regions = list(dict.fromkeys(r["region"] for r in rows))
-    cell = {(r["region"], r["date"]): r for r in rows}
-    g = [f'<div class="rg" role="table" aria-label="{esc(label)}"><div class="rg-h" role="row"><span></span>']
-    g += [f'<span role="columnheader">{month_name(mo, "%b")}{"<br>" + mo[:4] if mo[5:7] == "01" or i == 0 else "<br>&nbsp;"}</span>'
-          for i, mo in enumerate(months)]
-    g.append("</div>")
-    for reg in regions:
-        g.append(f'<div class="rg-r" role="row"><span class="rg-l" role="rowheader">{esc(reg.replace(" Australia", ""))}</span>')
-        for mo in months:
-            r = cell.get((reg, mo))
-            v = r[key] if r else None
-            bg, fg = ramp(v, scale, stops)
-            g.append(f'<span role="cell" style="background:{bg};color:{fg}" data-tip="{esc(fmt_tip(reg, mo, r))}">'
-                     f'{fmt_signed(v, nd) if v is not None else "–"}</span>')
-        g.append("</div>")
-    g.append("</div>")
-    return "".join(g), months
-
-
-rain_grid, rmonths = region_grid(rain, "anom_pct", 0, 60, BRBG, "Rainfall, percent above or below the 1991–2020 mean, by region and month",
-                                 lambda reg, mo, r: f"{reg}, {month_name(mo)}: {r['rain_mm']:.0f} mm, {fmt_signed(r['anom_pct'], 0)}%" if r else "")
-temp_grid, tmonths = region_grid(temp, "anom_c", 1, 2.5, RDBU, "Mean air temperature anomaly, °C from the 1991–2020 mean, by region and month",
-                                 lambda reg, mo, r: f"{reg}, {month_name(mo)}: {fmt_signed(r['anom_c'], 1)} °C" if r else "")
-
-
-# ---------------------------------------------------------------------------
 # History tables
 # ---------------------------------------------------------------------------
 def hist_table(region, season, other, other_classes):
@@ -706,7 +668,7 @@ svg.mjo{max-width:250px;margin:0 auto}
 #tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:#fff;font-size:.75rem;line-height:1.35;padding:.375rem .5rem;max-width:20rem}
 figure.map img,figure img{display:block;width:100%;height:auto}
 figure.wide{margin-top:.5rem}
-.sat{max-width:52rem;margin-bottom:2.5rem}
+.sat{max-width:52rem;margin-top:2.75rem}
 .maps4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem 3rem;max-width:68rem}
 .figs .w3{grid-column:1/-1}
 svg.sch{width:100%;height:auto;display:block;font-family:"Public Sans",system-ui,sans-serif}
@@ -826,7 +788,7 @@ page = f"""<!doctype html>
 <body>
 <header class="bar"><div class="bar-in">
 <b>Australian climate drivers</b><span class="when">Observed, data to {data_to}</span>
-<nav aria-label="Sections"><a href="#week">This week</a><a href="#enso">ENSO</a><a href="#iod">IOD</a><a href="#south">SAM and seas</a><a href="#tropics">Tropics</a><a href="#strat">Stratosphere</a><a href="#australia">Rain and temp.</a><a href="#history">History</a><a href="#methods">Methods</a></nav>
+<nav aria-label="Sections"><a href="#week">This week</a><a href="#enso">ENSO</a><a href="#iod">IOD</a><a href="#south">SAM and seas</a><a href="#tropics">Tropics</a><a href="#strat">Stratosphere</a><a href="#history">History</a><a href="#methods">Methods</a></nav>
 </div></header>
 <main>
 
@@ -834,6 +796,8 @@ page = f"""<!doctype html>
 <div class="now-top"><div><p class="reading"><b style="color:{sign_text(n34['value'])}">{fmt_signed(n34['value'], 2)} °C</b> relative Niño 3.4, week ending {nice_date(n34['as_of'])}<span>{fmt_signed(n34['change'], 2)} °C in four weeks · BoM El Niño threshold +0.8 °C</span></p><h1>{esc(head)}</h1></div><p class="lede">{esc(lede)}</p></div>
 <figure class="map wide"><div class="scrollx">{img("maps/sst_indopacific.png", "Map of sea surface temperature anomalies across the Indian and Pacific Oceans, with the Niño 3.4, IOD, Coral Sea and Tasman Sea boxes outlined")}</div>
 <figcaption><b>{F()}</b> Sea surface temperature anomaly, mean of {esc(nice_date(sst_m.get('start', n34['as_of'])))}–{esc(nice_date(sst_m.get('end', n34['as_of'])))}, against the 1991–2020 daily mean (NOAA OISST v2.1). Boxes: Niño 3.4 (ENSO), the IOD's west and east poles, the Coral and Tasman Seas, each labelled with its mean anomaly. These are traditional anomalies: the whole tropics is about {fmt_signed(status['Tropical mean SST (20°S–20°N)']['value'], 1)} °C above its 1991–2020 mean, which is why the relative index sits below the box value.</figcaption></figure>
+
+{('<figure class="sat"><h3>Australia from space this week</h3>' + img(sat["file"], "Satellite true-colour image of Australia and surrounding seas, " + sat["date"]) + f'<figcaption><b>{F()}</b> Australia on {esc(nice_date(sat["date"]))}, NOAA-20 VIIRS true colour, from <a href="https://worldview.earthdata.nasa.gov/">NASA Worldview / GIBS</a> (public domain). Stripes of missing or bright data are gaps and sun-glint between satellite passes.</figcaption></figure>') if sat else ''}
 </section>
 
 <section id="week">
@@ -898,22 +862,6 @@ page = f"""<!doctype html>
 <figure><div class="scrollx toend">{fig_ipo}</div><figcaption><b>{F()}</b> Tripole index from ERSSTv6 (grey: monthly; black: centred 13-year mean, which stops 6½ years before the present).</figcaption></figure>
 </section>
 
-<section id="australia">
-<div class="sh"><h2>Rain and temperature</h2><p>Observed rainfall and temperature across Australia from NOAA gauge analyses, then the same by region over the last 12 months. Hover or tap a cell for totals.</p></div>
-{('<figure class="sat"><h3>From space this week</h3>' + img(sat["file"], "Satellite true-colour image of Australia and surrounding seas, " + sat["date"]) + f'<figcaption><b>{F()}</b> Australia on {esc(nice_date(sat["date"]))}, NOAA-20 VIIRS true colour, from <a href="https://worldview.earthdata.nasa.gov/">NASA Worldview / GIBS</a> (public domain). Stripes of missing or bright data are gaps and sun-glint between satellite passes.</figcaption></figure>') if sat else ''}
-<div class="maps4">
-<figure class="map">{img("maps/rain_aus_1m.png", "Map of Australian rainfall as a percent of the 1991–2020 mean, latest month")}</figure>
-<figure class="map">{img("maps/rain_aus_3m.png", "Map of Australian rainfall as a percent of the 1991–2020 mean, latest three months")}</figure>
-<figure class="map">{img("maps/temp_aus_1m.png", "Map of Australian mean temperature anomaly, latest month")}</figure>
-<figure class="map">{img("maps/temp_aus_3m.png", "Map of Australian mean temperature anomaly, latest three months")}</figure>
-</div>
-<p class="cap"><b>{F()}</b> Rainfall as a percent of the 1991–2020 mean (NOAA PREC/L 0.5°; brown drier, green wetter; hatched where the normal total is under 5 mm a month), and mean air temperature anomaly (NOAA GHCN-CAMS 0.5°, °C), for the latest month and the latest three months. Gauge analyses: recent months rest on fewer stations, and they are not the Bureau's AGCD.</p>
-<div class="two" style="margin-top:2.5rem">
-<figure><div class="scrollx">{rain_grid}</div><figcaption><b>{F()}</b> Rainfall by region, percent above or below the 1991–2020 mean for each month. Northern / Southern Australia split at 26°S; South-eastern = south of 33.5°S and east of 135.5°E; South-western = south-west of a line from 30°S, 115°E; Tasmania.</figcaption></figure>
-<figure><div class="scrollx">{temp_grid}</div><figcaption><b>{F()}</b> Mean air temperature by region, °C above or below the 1991–2020 mean for each month. Same regions.</figcaption></figure>
-</div>
-</section>
-
 <section id="overview">
 <div class="sh"><h2>All drivers together</h2><p>Every index on one 36-month axis, to see how they move together.</p></div>
 <figure>
@@ -949,9 +897,9 @@ page = f"""<!doctype html>
 <li><b>MJO.</b> NOAA's real-time OLR MJO index (ROMI), plotted with PC2 on x and −PC1 on y to match RMM phases (<a href="https://doi.org/10.1175/MWR-D-13-00301.1">Kiladis et al. 2014</a>). Impacts: <a href="https://doi.org/10.1175/2008JCLI2595.1">Wheeler et al. 2009</a>, <a href="https://doi.org/10.1175/JCLI-D-22-0357.1">Cowan et al. 2023</a>.</li>
 <li><b>IPO.</b> Tripole index: SST anomaly 10°S–10°N, 170°E–90°W minus the mean of 25–45°N, 140°E–145°W and 50–15°S, 150°E–160°W, from ERSSTv6 (<a href="https://doi.org/10.1007/s00382-015-2525-1">Henley et al. 2015</a>); a centred 13-year mean stands in for their Chebyshev filter.</li>
 <li><b>SPCZ and ITCZ.</b> Latitude of maximum GPCP v2.3 rainfall at each longitude, averaged over 155°E–140°W, 0–30°S (SPCZ; method reviewed by <a href="https://doi.org/10.1038/s43017-020-0078-2">Brown et al. 2020</a>) and over 110–150°E, 25°S–15°N (Australian-sector ITCZ / monsoon trough).</li>
-<li><b>Rainfall and temperature.</b> NOAA PREC/L 0.5° (<a href="https://doi.org/10.1175/1525-7541%282002%29003%3C0249:GLPAYM%3E2.0.CO;2">Chen et al. 2002</a>) and GHCN-CAMS 0.5° land analyses, over regions approximating BoM's. Anomalies use 1991–2020. Thresholds: ENSO ±0.8 °C, IOD ±0.4 °C (BoM); SAM ±1 std monthly, ±0.5 seasonal (my choice).</li>
-<li><b>Maps.</b> Drawn each week from NOAA OISST v2.1 (7-day mean SST anomaly), PREC/L and GHCN-CAMS (Australian rain and temperature; temperature climatology computed here) and GPCP v2.3 (convergence zones), all against 1991–2020. Coastlines come from OISST's 0.25° land mask.</li>
-<li><b>History tables.</b> Seasonal rainfall from the Bureau of Meteorology's AGCD v1.0.3 (0.05°, sampled every 0.5°; CC BY-NC 4.0), 1950–2024, read from NCI's public THREDDS server. NCI's copy is a fixed release ending in 2024, so the maps and the last 12 months use NOAA PREC/L; {agcd_sentence}</li>
+<li><b>Thresholds.</b> ENSO ±0.8 °C, IOD ±0.4 °C (BoM); SAM ±1 std monthly, ±0.5 seasonal (my choice). Anomalies use 1991–2020.</li>
+<li><b>Maps.</b> Drawn each week from NOAA OISST v2.1 (7-day mean SST anomaly) and GPCP v2.3 (convergence zones), against 1991–2020. Coastlines come from OISST's 0.25° land mask.</li>
+<li><b>History tables.</b> Seasonal rainfall from the Bureau of Meteorology's AGCD v1.0.3 (0.05°, sampled every 0.5°; CC BY-NC 4.0), 1950–2024, read from NCI's public THREDDS server. NCI's public copy is a fixed release ending in 2024. Regions approximate the Bureau's: Northern / Southern Australia split at 26°S; South-eastern = south of 33.5°S and east of 135.5°E; South-western = south-west of a line from 30°S, 115°E; Tasmania.</li>
 <li><b>Satellite image and vortex wind.</b> NASA GIBS (NOAA-20 VIIRS true colour) and NASA Ozone Watch (zonal-mean wind at 60°S, 10 hPa, MERRA-2 then GEOS FP).</li>
 <li><b>Outlooks and stratosphere.</b> NOAA CPC's official ENSO probabilities and strength probabilities (RONI-based) are read from CPC's tables; the NMME plume and the stratosphere charts are NOAA CPC images, shown as published.</li>
 <li>All data files behind this page: <a href="data/">data/</a>. Every file carries the code that made it.</li>
@@ -962,13 +910,13 @@ page = f"""<!doctype html>
 <li>The Bureau's own weekly driver indices (relative Niño 3.4, DMI, daily SAM) and its ACCESS-S outlooks are not shown: bom.gov.au refuses automated requests, and the long-range forecast grids on the Bureau's public FTP server stopped updating in 2017. The values here come from NOAA data and track the Bureau's closely. Its surface effect is mainly a spring one: weak spring vortices push SAM negative and raise the odds of hot, dry extremes in eastern Australia (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>). In winter the vortex mostly expands and contracts and usually has little surface effect, but the July–August 2024 warmings were followed by record negative daily SAM in early August (<a href="https://doi.org/10.1029/2025JD045089">Lim et al. 2025</a>). NASA's <a href="https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html">Ozone Watch</a> tracks the vortex with MERRA-2 and GEOS FP.</li>
 <li>The PDO itself is not shown: NOAA's copy here stopped in 2025. The IPO tripole index covers the same Pacific-wide decadal pattern, and is the form most used for Australia (<a href="https://doi.org/10.1007/s003820050284">Power et al. 1999</a>).</li>
 <li>The SPCZ and ITCZ positions are simple rainfall-maximum latitudes from 2.5° GPCP data, so month-to-month noise is large; the ITCZ index is defined here, not taken from the literature.</li>
-<li>The maps and the last 12 months of rainfall and temperature are NOAA gauge analyses, not BoM's AGCD (whose public copy ends in 2024), and recent months rest on fewer stations. The Murray–Darling Basin and states are not separated.</li>
+<li>Recent Australian rainfall and temperature are not shown: the Bureau's AGCD is the only source used for them here, and its public copy ends in 2024. For current conditions see the Bureau's <a href="https://www.bom.gov.au/climate/maps/">maps of recent conditions</a>.</li>
 <li>The composites are simple averages with no significance test, and ENSO and the IOD are not independent in spring (<a href="https://doi.org/10.1175/2011JCLI4129.1">Cai et al. 2011</a>).</li>
 </ul></div>
 </div>
 </section>
 </main>
-<footer><span>Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3, PREC/L, GHCN-CAMS); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0; Troup SOI); NASA (GIBS imagery, Ozone Watch). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
+<footer><span>Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0; Troup SOI); NASA (GIBS imagery, Ozone Watch). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
 <div id="tip" hidden></div>
 <script>{TIP_JS}</script>
 </body>
