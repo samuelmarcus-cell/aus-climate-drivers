@@ -46,6 +46,13 @@ are not shown, because the Bureau's current analyses are not available to script
 If a source stops updating, the page flags the out-of-date values in the table and in a banner at the
 top rather than showing them as current.
 
+The history section composites Bureau AGCD rainfall by driver state for spring, October–December and
+summer (switchable on the page). `outlooks.py` also keeps a yearly October–November mean of NASA Ozone
+Watch's 60°S, 10 hPa wind since 1980 (`cache/vortex_u60_10_octnov.csv`) and correlates it with CPC's
+monthly SAM, for the "What keeps SAM going" panel: the spring vortex against each later month's SAM,
+against the following summer's SAM, and SAM's own month-to-month persistence, each with r, p, n and
+detrended values.
+
 `site/schematics.py` draws the driver diagrams; `pipeline/dap.py` holds the OPeNDAP download helpers
 shared by the pipeline scripts.
 

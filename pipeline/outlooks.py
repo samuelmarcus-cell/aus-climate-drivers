@@ -21,6 +21,7 @@ page says so, rather than the run failing.
 import sys, os, re, json, html, datetime as dt, urllib.request
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "dashboard_data"
+CACHE = sys.argv[2] if len(sys.argv) > 2 else "cache"
 os.makedirs(os.path.join(OUT, "external"), exist_ok=True)
 CPC = "https://www.cpc.ncep.noaa.gov"
 NOW = dt.datetime.now(dt.timezone.utc)
@@ -197,6 +198,114 @@ for y in (NOW.year, NOW.year - 1):
         break
     except Exception as e:
         print("vortex wind skipped:", e)
+
+# ---------------------------------------------------------------------------
+# Spring vortex history: October-November mean of the daily 60S, 10 hPa zonal wind (MERRA-2,
+# NASA Ozone Watch), one value per year since 1980. Past years never change, so each is
+# downloaded once and kept in the cache; the current year is added once its November is complete.
+# ---------------------------------------------------------------------------
+def on_mean(txt):
+    """Oct-Nov mean of the analysed (not forecast) daily wind in one yearly Ozone Watch file, and its day count."""
+    vals = []
+    for line in txt.splitlines():
+        if line[:4].isdigit():
+            p = line.split()
+            u, fc = float(p[1]), (int(p[9]) if len(p) > 9 else 0)
+            if p[0][5:7] in ("10", "11") and u > -9990 and fc == 0:
+                vals.append(u)
+    return (sum(vals) / len(vals), len(vals)) if vals else (None, 0)
+
+
+vpath = os.path.join(CACHE, "vortex_u60_10_octnov.csv")
+vhist = {}
+if os.path.exists(vpath):
+    for line in open(vpath).read().splitlines()[1:]:
+        y, u, n = line.split(",")
+        vhist[int(y)] = (float(u), int(n))
+# This year's October-November is complete once early December's files include all of November.
+last_full = NOW.year if (NOW.month == 12 and NOW.day >= 3) else NOW.year - 1
+got = 0
+for y in range(1980, last_full + 1):
+    if y in vhist and vhist[y][1] >= 61:
+        continue
+    try:
+        u, n = on_mean(fetch(OZ.format(y=y)))
+        if u is not None and n >= 55:
+            vhist[y] = (round(u, 3), n)
+            got += 1
+    except Exception as e:
+        print(f"vortex history {y} skipped:", e)
+if got:
+    with open(vpath, "w") as f:
+        f.write("year,u_octnov,days\n" + "".join(f"{y},{u},{n}\n" for y, (u, n) in sorted(vhist.items())))
+if vhist:
+    out["vortex_octnov"] = {"url": OZ.format(y="{year}"), "page": "https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html",
+                            "what": "October-November mean zonal-mean zonal wind at 60S, 10 hPa (MERRA-2; analysed days only), m/s",
+                            "rows": [{"year": y, "u": u, "days": n} for y, (u, n) in sorted(vhist.items())]}
+    print(f"vortex Oct-Nov history: {len(vhist)} years ({min(vhist)}-{max(vhist)}), {got} downloaded")
+
+
+# ---------------------------------------------------------------------------
+# What keeps SAM going: the spring vortex and SAM, 1980 onward.
+#   1. correlation of the Oct-Nov vortex wind with SAM in each month from October to March
+#      (October and November overlap the vortex average; December onward are later months);
+#   2. Oct-Nov vortex anomaly against the following December-February SAM, year by year;
+#   3. SAM's own month-to-month persistence: correlation of each month with the next.
+# Pearson r with two-sided p; "detrended" removes a linear trend from both series first, since the
+# ozone hole has strengthened the spring vortex and pushed summer SAM positive over the same years.
+# ---------------------------------------------------------------------------
+try:
+    import numpy as np
+    from scipy import stats
+    sam_rows = json.load(open(os.path.join(OUT, "sam_monthly.json")))["rows"]
+    SAM = {(int(r["date"][:4]), int(r["date"][5:7])): r["sam"] for r in sam_rows if r["sam"] is not None}
+    V = {y: u for y, (u, n) in vhist.items()}
+    base = [V[y] for y in range(1991, 2021) if y in V]
+    clim = sum(base) / len(base)
+
+    def rpair(x, y, yrs):
+        x, y, yrs = np.array(x), np.array(y), np.array(yrs, float)
+        r, p_ = stats.pearsonr(x, y)
+        dx = x - np.polyval(np.polyfit(yrs, x, 1), yrs)
+        dy = y - np.polyval(np.polyfit(yrs, y, 1), yrs)
+        rd, pd_ = stats.pearsonr(dx, dy)
+        return {"r": round(float(r), 2), "p": round(float(p_), 4), "r_detrended": round(float(rd), 2),
+                "p_detrended": round(float(pd_), 4), "n": int(len(x)), "first": int(yrs.min()), "last": int(yrs.max())}
+
+    def rcrit(n):
+        t = stats.t.ppf(0.975, n - 2)
+        return round(float(t / (t * t + n - 2) ** 0.5), 2)
+
+    lagged = []
+    for lab, dy, m in [("Oct", 0, 10), ("Nov", 0, 11), ("Dec", 0, 12), ("Jan", 1, 1), ("Feb", 1, 2), ("Mar", 1, 3)]:
+        yrs = [y for y in sorted(V) if (y + dy, m) in SAM]
+        lagged.append({"month": lab, "overlap": m in (10, 11), **rpair([V[y] for y in yrs], [SAM[(y + dy, m)] for y in yrs], yrs)})
+    sc_yrs = [y for y in sorted(V) if all(k in SAM for k in [(y, 12), (y + 1, 1), (y + 1, 2)])]
+    scatter = [{"year": y, "vortex_anom": round(V[y] - clim, 1),
+                "sam_djf": round((SAM[(y, 12)] + SAM[(y + 1, 1)] + SAM[(y + 1, 2)]) / 3, 2)} for y in sc_yrs]
+    djf = rpair([r["vortex_anom"] for r in scatter], [r["sam_djf"] for r in scatter], sc_yrs)
+    slope, icept = np.polyfit([r["vortex_anom"] for r in scatter], [r["sam_djf"] for r in scatter], 1)
+    persist = []
+    for m in range(1, 13):
+        yrs = [y for y in range(1979, NOW.year + 1) if (y, m) in SAM and (y + (m == 12), m % 12 + 1) in SAM]
+        x = [SAM[(y, m)] for y in yrs]
+        y2 = [SAM[(y + (m == 12), m % 12 + 1)] for y in yrs]
+        r, p_ = stats.pearsonr(x, y2)
+        persist.append({"month": m, "r": round(float(r), 2), "p": round(float(p_), 4), "n": len(yrs)})
+    yr_now = max(V)
+    anom_now = round(V[yr_now] - clim, 1)
+    out["sam_strat"] = {
+        "what": "Spring (Oct-Nov) 60S 10 hPa wind from NASA Ozone Watch (MERRA-2) against CPC's monthly AAO (SAM) index",
+        "clim_octnov": round(clim, 1), "clim_period": "1991-2020",
+        "lagged": lagged, "r_crit_lagged": rcrit(lagged[0]["n"]),
+        "scatter": scatter, "djf": djf, "fit": [round(float(slope), 4), round(float(icept), 3)], "r_crit_djf": rcrit(djf["n"]),
+        "persistence": persist, "r_crit_persist": rcrit(min(r["n"] for r in persist)),
+        "now": {"year": yr_now, "vortex_anom": anom_now, "u": round(V[yr_now], 1),
+                "rank_strongest": int(sum(1 for y in V if V[y] > V[yr_now]) + 1), "of": len(V)}}
+    print(f"SAM and the vortex: DJF r={djf['r']} (detrended {djf['r_detrended']}), n={djf['n']}; {yr_now} Oct-Nov {anom_now:+} m/s")
+except Exception as e:
+    print("SAM-vortex analysis skipped:", e)
+
 
 with open(os.path.join(OUT, "outlooks.json"), "w") as f:
     json.dump(out, f, indent=1, ensure_ascii=False)

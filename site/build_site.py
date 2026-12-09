@@ -697,7 +697,7 @@ def hist_sentence(region, season, other, label):
     if r["n"] < 5:
         return (f"Only {r['n']} past {label} had {combo}, too few to rely on: they averaged {abs(r['anom_pct']):.0f}% {word} "
                 f"the 1991–2020 average ({r['years']}).")
-    return f"{label.capitalize()} with {combo} averaged {abs(r['anom_pct']):.0f}% {word} the 1991–2020 average across {r['n']} years."
+    return f"{label[0].upper() + label[1:]} with {combo} averaged {abs(r['anom_pct']):.0f}% {word} the 1991–2020 average across {r['n']} years."
 
 
 PAPERS = {   # every paper cited in the text; DOIs checked against Crossref
@@ -708,6 +708,7 @@ PAPERS = {   # every paper cited in the text; DOIs checked against Crossref
     "lheureux": ("L'Heureux and Thompson 2006", "https://doi.org/10.1175/JCLI3617.1"),
     "wheeler": ("Wheeler et al. 2009", "https://doi.org/10.1175/2008JCLI2595.1"),
     "lim19": ("Lim et al. 2019", "https://doi.org/10.1038/s41561-019-0456-x"),
+    "thompson05": ("Thompson et al. 2005", "https://doi.org/10.1175/JAS-3321.1"),
     "lim25": ("Lim et al. 2025", "https://doi.org/10.1029/2025JD045089"),
     "solomon": ("Solomon 1999", "https://doi.org/10.1029/1999RG900008"),
     "polvani": ("Polvani and Waugh 2004", "https://doi.org/10.1175/1520-0442(2004)017%3C3548:UWAFAA%3E2.0.CO;2"),
@@ -718,7 +719,7 @@ def cite(k):
     return f'<a href="{PAPERS[k][1]}">{PAPERS[k][0]}</a>'
 
 
-SEASON_WORD = {"SON": "springs", "DJF": "summers", "JJA": "winters", "MAM": "autumns"}
+SEASON_WORD = {"SON": "springs", "DJF": "summers", "JJA": "winters", "MAM": "autumns", "OND": "October–December seasons"}
 REGION_WORD = {"Australia": "Australia as a whole", "Northern Australia": "northern Australia", "Southern Australia": "southern Australia",
                "Southeastern Australia": "south-eastern Australia", "Southwestern Australia": "south-western Australia", "Tasmania": "Tasmania"}
 
@@ -740,11 +741,12 @@ HX_REG = [("Australia", "Australia"), ("Northern Australia", "North"), ("Souther
 HX_ROWS = {"SON": [("ENSO", "El Niño"), ("ENSO", "La Niña"), ("IOD", "Positive IOD"), ("IOD", "Negative IOD"),
                    ("SAM", "Positive SAM"), ("SAM", "Negative SAM")],
            "DJF": [("ENSO", "El Niño"), ("ENSO", "La Niña"), ("SAM", "Positive SAM"), ("SAM", "Negative SAM")]}
+HX_ROWS["OND"] = HX_ROWS["SON"]
 
 
 def hx_key(region, season, drv, state):
     if drv == "ENSO":
-        return f"{region}|{season}|{'IOD' if season in ('JJA', 'SON') else 'SAM'}|{state}|Any"
+        return f"{region}|{season}|{'IOD' if season in ('JJA', 'SON', 'OND') else 'SAM'}|{state}|Any"
     return f"{region}|{season}|{drv}|Any|{state}"
 
 
@@ -779,6 +781,41 @@ def hist_heat(season):
         h.append("</tr>")
     h.append("</tbody></table>")
     return "".join(h)
+
+
+# History panels, one per season. Figure numbers are shared across the panels, since only one shows.
+HSEAS = [("OND", "Oct–Dec", "October–December", "1950–2024"),
+         ("DJF", "Summer", "December–February", "1950–51 to 2023–24"),
+         ("SON", "Spring", "September–November", "1950–2024")]
+
+
+def hist_panels():
+    fh, fa, fb = F(), F(), F()
+    tabs = "".join(f'<button type="button" role="tab" data-season="{k}" aria-selected="{str(i == 0).lower()}">{esc(lab)}</button>'
+                   for i, (k, lab, _, _) in enumerate(HSEAS))
+    out = [f'<div class="seg" role="tablist" aria-label="Season">{tabs}</div>']
+    for i, (k, lab, months, period) in enumerate(HSEAS):
+        if k == "DJF":
+            a = ("Australia", "SAM", SAM_C, "ENSO and SAM")
+            b = ("Southeastern Australia", "SAM", SAM_C, "ENSO and SAM")
+        else:
+            a = ("Southeastern Australia", "IOD", IOD_C, "ENSO and IOD")
+            b = ("Australia", "SAM", SAM_C, "ENSO and SAM")
+        src_b = SRC_("agcd", "roni", "aao", note=": rainfall from AGCD")
+        src_a = SRC_("agcd", "roni", "aao" if a[1] == "SAM" else "ersst", note=": rainfall from AGCD")
+        combo = ""
+        for (fig, (reg, oth, cls_, words), src) in [(fa, a, src_a), (fb, b, src_b)]:
+            combo += (f'<figure><h3>{esc(REGION_WORD[reg][0].upper() + REGION_WORD[reg][1:])}: {words}</h3>'
+                      f'<p class="ht-lead">{esc(hist_sentence(reg, k, oth, SEASON_WORD[k]))}</p>{hist_table(reg, k, oth, cls_)}'
+                      f'<figcaption><b>{fig}</b> {months} rainfall by {words} state.'
+                      f' <a class="mlink" href="#m-history">Method</a> {src}</figcaption></figure>')
+        out.append(
+            f'<div class="hpanel" data-season="{k}" role="tabpanel">'
+            f'<figure><h3>{months} rainfall by driver state</h3><div class="scrollx">{hist_heat(k)}</div>'
+            f'<figcaption><b>{fh}</b> Mean {months} rainfall by driver state and region, {period}.'
+            f' <a class="mlink" href="#m-history">Method</a> {SRC_("agcd", "roni", "ersst", "aao", note=": rainfall from AGCD")}</figcaption></figure>'
+            f'<h3 class="hx-sub">Two drivers together</h3><div class="two">{combo}</div></div>')
+    return "".join(out)
 
 
 IOD_C = ["Positive IOD", "Neutral", "Negative IOD"]
@@ -858,6 +895,35 @@ h1{font-size:2rem;line-height:1.15;letter-spacing:-.02em;max-width:22ch;text-wra
 .mgrid ul{margin:.25rem 0 1rem 1.1rem;padding:0;display:grid;gap:.5rem}
 .mgrid li{font-size:.8125rem;line-height:1.55;color:var(--ink2)}
 .mgrid li b{color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--ink);margin:0 0 1.5rem}
+.seg button{font:inherit;font-size:.875rem;font-weight:600;padding:.4rem 1rem;border:0;background:#fff;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button[aria-selected=true]{background:var(--ink);color:#fff}
+.hpanel>figure .ht.hx{width:100%;table-layout:fixed}
+.hpanel>figure .ht.hx th:first-child{width:7.5rem}
+.ss-keys{list-style:none;margin:0 0 1rem;padding:0;display:flex;flex-wrap:wrap;gap:1rem 2.5rem;grid-column:1/-1}
+.ss-keys li{display:flex;flex-direction:column}
+.ss-keys b{font-size:1.5rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
+.ss-keys span{font-size:.8125rem;color:var(--ink2)}
+#samstrat>p{grid-column:1/-1;max-width:80ch}
+.ss-grid{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2.5rem 3rem;margin-top:1.5rem}
+.ss-grid .ss-wide{grid-column:1/-1}
+@media (max-width:760px){.ss-grid{grid-template-columns:1fr}}
+.hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:3rem;align-items:start;padding-top:.5rem}
+.hero-text h1{margin:.375rem 0 1.5rem}
+.kicker{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.hero .findings li{font-size:.9375rem}
+.hero .tiles{margin-top:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.hero .tile:nth-child(3n+1){border-left:0;padding-left:0}
+.hero .tile:nth-child(n+4){border-top:1px solid var(--rule)}
+@media (max-width:1100px){.hero{grid-template-columns:1fr;gap:2rem}}
+@media (max-width:760px){
+  .hero{gap:1.5rem}.hero-text{display:contents}
+  .hero .kicker{order:0}.hero h1{order:1;margin:0}.hero .tiles{order:2}.hero .findings{order:3}
+  .hero .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero .tile:nth-child(n){border-left:1px solid var(--rule);padding-left:.875rem;border-top:0}
+  .hero .tile:nth-child(2n+1){border-left:0;padding-left:0}
+  .hero .tile:nth-child(n+3){border-top:1px solid var(--rule)}}
 .disclaimer{font-size:.8125rem;color:var(--ink2);max-width:90ch;margin-top:1.25rem;padding-left:.75rem;border-left:2px solid var(--rule)}
 .stalebox{font-size:.875rem;max-width:90ch;margin-top:.75rem;padding:.5rem .75rem;border-left:3px solid var(--warm);background:var(--wash)}
 .tw .stale{display:block;font-size:.75rem;color:var(--warm);font-weight:600}
@@ -1018,6 +1084,9 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
 # Tooltips: values on hover (mouse) or tap (touch), replacing the browser's own title tooltip,
 # which is slow on a mouse and never appears on a touch screen.
 TIP_JS = """
+(()=>{const seg=document.querySelector('.seg');if(!seg)return;const pick=k=>{seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.season===k)));
+ document.querySelectorAll('.hpanel').forEach(p=>p.hidden=p.dataset.season!==k);};
+ seg.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(b.dataset.season);});pick(seg.querySelector('button').dataset.season);})();
 (()=>{const open=()=>{const id=location.hash.slice(1);if(!id)return;const d=document.getElementById(id);if(d&&d.tagName==='DETAILS')d.open=true;};
  addEventListener('hashchange',open);open();})();
 (()=>{const fit=s=>{const v=s.viewBox&&s.viewBox.baseVal,w=s.getBoundingClientRect().width;if(v&&v.width&&w)s.style.setProperty('--k',(w/v.width).toFixed(3));};
@@ -1233,6 +1302,129 @@ if classes["ENSO"] != "Neutral" and _hk and _hk["n"] >= 5:
 findings_html = '<ul class="findings">' + "".join(f"<li>{f}</li>" for f in findings) + "</ul>"
 
 
+# ---------------------------------------------------------------------------
+# What keeps SAM going: the spring vortex and SAM (numbers computed in pipeline/outlooks.py)
+# ---------------------------------------------------------------------------
+SS = outl.get("sam_strat")
+
+
+def ss_lagged():
+    """Bars: correlation of the Oct-Nov vortex wind with SAM in each month, October to March."""
+    rows, rc = SS["lagged"], SS["r_crit_lagged"]
+    W, H, L, Rm, T, B = 560, 250, 40, 10, 24, 40
+    pw, ph = W - L - Rm, H - T - B
+    Y = lambda v: T + (0.8 - v) / 1.0 * ph            # axis -0.2 to 0.8
+    o = [f'<svg class="ch" viewBox="0 0 {W} {H}" role="img" aria-label="Correlation of the spring vortex with SAM in each month from October to March">']
+    for t in (0, 0.2, 0.4, 0.6, 0.8):
+        o.append(f'<line x1="{L}" x2="{W - Rm}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="{GRID if t else "#8E959D"}"/>'
+                 f'<text x="{L - 6}" y="{Y(t) + 4:.1f}" class="yt">{t:.1f}</text>')
+    o.append(f'<text x="{L - 6}" y="12" class="yl">r</text>')
+    o.append(f'<line x1="{L}" x2="{W - Rm}" y1="{Y(rc):.1f}" y2="{Y(rc):.1f}" stroke="{INK2}" stroke-dasharray="4 3"/>'
+             f'<text x="{W - Rm}" y="{Y(rc) - 5:.1f}" class="xt" style="text-anchor:end">95% significance, r = {rc:.2f}</text>')
+    sw = pw / len(rows)
+    for i, r in enumerate(rows):
+        x0 = L + i * sw + sw * 0.18
+        col = "#C3C8CD" if r["overlap"] else "#4A5058"
+        y0, y1 = sorted((Y(0), Y(r["r"])))
+        tip = (f"Oct–Nov vortex vs {r['month']} SAM: r = {r['r']:.2f} (detrended {r['r_detrended']:.2f}), "
+               f"p = {r['p']:.3f}, n = {r['n']} years ({r['first']}–{r['last']})" + ("; overlaps the vortex months" if r["overlap"] else ""))
+        o.append(f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{sw * 0.64:.1f}" height="{max(y1 - y0, 1):.1f}" fill="{col}" data-tip="{esc(tip)}"/>'
+                 f'<text x="{x0 + sw * 0.32:.1f}" y="{min(y0, y1) - 5:.1f}" class="xt" style="text-anchor:middle;font-weight:600">{r["r"]:.2f}</text>'
+                 f'<text x="{x0 + sw * 0.32:.1f}" y="{H - B + 16}" class="xt" style="text-anchor:middle">{r["month"]}</text>')
+    o.append(f'<text x="{L + sw:.1f}" y="{H - 6}" class="xt" style="text-anchor:middle;fill:{INK2}">same months</text>'
+             f'<text x="{L + sw * 4:.1f}" y="{H - 6}" class="xt" style="text-anchor:middle;fill:{INK2}">months after</text>')
+    o.append("</svg>")
+    return "".join(o)
+
+
+def ss_scatter():
+    """Each year's Oct-Nov vortex anomaly against the following Dec-Feb SAM, with the least-squares line
+    and this year's vortex marked (its summer SAM is still to come)."""
+    pts, now = SS["scatter"], SS["now"]
+    W, H, L, Rm, T, B = 560, 300, 44, 12, 24, 40
+    xs = [r["vortex_anom"] for r in pts] + [now["vortex_anom"]]
+    xlo, xhi = 10 * (min(xs) // 10), 10 * (max(xs) // 10 + 1)
+    ylo, yhi = -2.0, 2.0
+    X = lambda v: L + (v - xlo) / (xhi - xlo) * (W - L - Rm)
+    Y = lambda v: T + (yhi - v) / (yhi - ylo) * (H - T - B)
+    o = [f'<svg class="ch" viewBox="0 0 {W} {H}" role="img" aria-label="Spring vortex anomaly against the following summer SAM, one point per year">']
+    for t in (-2, -1, 0, 1, 2):
+        o.append(f'<line x1="{L}" x2="{W - Rm}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="{GRID if t else "#8E959D"}"/>'
+                 f'<text x="{L - 6}" y="{Y(t) + 4:.1f}" class="yt">{t:+d}</text>'.replace("+0", "0"))
+    step = 10
+    v = xlo
+    while v <= xhi:
+        o.append(f'<line x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{T}" y2="{H - B}" stroke="{GRID if v else "#8E959D"}"/>'
+                 f'<text x="{X(v):.1f}" y="{H - B + 16}" class="xt" style="text-anchor:middle">{v:+.0f}</text>'.replace("+0<", "0<"))
+        v += step
+    o.append(f'<text x="{L - 6}" y="12" class="yl">Dec–Feb SAM</text>'
+             f'<text x="{W - Rm}" y="{H - 4}" class="xt" style="text-anchor:end">Oct–Nov vortex wind, m/s from the {SS["clim_period"]} mean</text>')
+    a, b = SS["fit"]
+    o.append(f'<line x1="{X(xlo):.1f}" y1="{Y(a * xlo + b):.1f}" x2="{X(xhi):.1f}" y2="{Y(a * xhi + b):.1f}" stroke="{INK2}" stroke-width="1.2"/>')
+    o.append(f'<line x1="{X(now["vortex_anom"]):.1f}" x2="{X(now["vortex_anom"]):.1f}" y1="{T}" y2="{H - B}" stroke="{WARM_T}" stroke-width="1.5" stroke-dasharray="5 3"/>'
+             f'<text x="{X(now["vortex_anom"]) - 6:.1f}" y="{T + 12}" class="xt" style="text-anchor:end;fill:{WARM_T};font-weight:600">{now["year"]}: {now["vortex_anom"]:+.1f} m/s</text>')
+    for r in pts:
+        col = RDBU[4] if r["sam_djf"] > 0 else RDBU[0]
+        tip = f"{r['year']}: Oct–Nov vortex {r['vortex_anom']:+.1f} m/s; Dec {r['year']} to Feb {r['year'] + 1} SAM {r['sam_djf']:+.2f}"
+        o.append(f'<circle cx="{X(r["vortex_anom"]):.1f}" cy="{Y(max(ylo, min(yhi, r["sam_djf"]))):.1f}" r="4.5" fill="{col}" fill-opacity=".85" stroke="#fff" stroke-width=".8" data-tip="{esc(tip)}"/>')
+    o.append("</svg>")
+    return "".join(o)
+
+
+def ss_persist():
+    """Bars: SAM's correlation with the next month's SAM, by starting month."""
+    rows, rc = SS["persistence"], SS["r_crit_persist"]
+    W, H, L, Rm, T, B = 1100, 190, 40, 10, 24, 26
+    pw, ph = W - L - Rm, H - T - B
+    Y = lambda v: T + (0.6 - v) / 0.6 * ph
+    o = [f'<svg class="ch" viewBox="0 0 {W} {H}" role="img" aria-label="Correlation of SAM with the following month, by starting month">']
+    for t in (0, 0.2, 0.4, 0.6):
+        o.append(f'<line x1="{L}" x2="{W - Rm}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="{GRID if t else "#8E959D"}"/>'
+                 f'<text x="{L - 6}" y="{Y(t) + 4:.1f}" class="yt">{t:.1f}</text>')
+    o.append(f'<text x="{L - 6}" y="12" class="yl">r</text>'
+             f'<line x1="{L}" x2="{W - Rm}" y1="{Y(rc):.1f}" y2="{Y(rc):.1f}" stroke="{INK2}" stroke-dasharray="4 3"/>')
+    sw = pw / 12
+    mn = "JFMAMJJASOND"
+    full = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    for i, r in enumerate(rows):
+        x0 = L + i * sw + sw * 0.18
+        tip = f"{full[i]} to {full[(i + 1) % 12]}: r = {r['r']:.2f}, p = {r['p']:.3f}, n = {r['n']} years"
+        o.append(f'<rect x="{x0:.1f}" y="{Y(r["r"]):.1f}" width="{sw * 0.64:.1f}" height="{Y(0) - Y(r["r"]):.1f}" '
+                 f'fill="{"#7C838B" if i in (9, 10, 11) else "#B9BEC4"}" data-tip="{esc(tip)}"/>'
+                 f'<text x="{x0 + sw * 0.32:.1f}" y="{H - B + 16}" class="xt" style="text-anchor:middle">{mn[i]}</text>')
+    o.append("</svg>")
+    return "".join(o)
+
+
+def ss_block():
+    if not SS:
+        return ""
+    now, d, lg = SS["now"], SS["djf"], SS["lagged"]
+    dec, jan = lg[2], lg[3]
+    ords = {1: "strongest", 2: "second strongest", 3: "third strongest", 4: "fourth strongest", 5: "fifth strongest"}
+    rank = ords.get(now["rank_strongest"], f"number {now['rank_strongest']} of {now['of']}")
+    strong = now["vortex_anom"] > 0
+    return (
+        '<div class="bg" id="samstrat"><h3>What keeps SAM going: the stratosphere</h3>'
+        f'<ul class="ss-keys"><li><b>{now["vortex_anom"]:+.1f} m/s</b><span>{now["year"]} spring vortex (Oct–Nov), '
+        f'{rank if now["rank_strongest"] <= 5 else rank} since {min(r["year"] for r in SS["scatter"])}</span></li>'
+        f'<li><b>r = {dec["r"]:.2f} · {jan["r"]:.2f}</b><span>with December and January SAM (n = {dec["n"]})</span></li>'
+        f'<li><b>r = {d["r"]:.2f}</b><span>with Dec–Feb SAM; {d["r_detrended"]:.2f} with trends removed</span></li></ul>'
+        f'<p>Vortex anomalies are followed by SAM anomalies of the same sign that last for more than two months ({cite("thompson05")}); '
+        f'weak spring vortices bring negative SAM and hot, dry extremes in eastern Australia ({cite("lim19")}). '
+        f'Since 1980 the link holds into January and is gone by March. This spring\'s vortex was '
+        f'{"strong" if strong else "weak"}, which in past years has {"favoured positive" if strong else "favoured negative"} SAM into early summer: history, not a forecast.</p>'
+        '<div class="ss-grid">'
+        f'<figure><h3>Spring vortex and SAM, month by month</h3>{ss_lagged()}<figcaption><b>{F()}</b> Correlation of the Oct–Nov vortex wind with each month\'s SAM; '
+        f'light bars overlap the vortex months. <a class="mlink" href="#m-samstrat">Method</a> {SRC_("ozone", "aao", note=": correlations computed here")}</figcaption></figure>'
+        f'<figure><h3>Spring vortex against the following summer\'s SAM</h3>{ss_scatter()}<figcaption><b>{F()}</b> One point per year, {SS["scatter"][0]["year"]}–{SS["scatter"][-1]["year"]}; '
+        f'line: least-squares fit. Dashed: {now["year"]}, whose summer SAM is still to come. <a class="mlink" href="#m-samstrat">Method</a> '
+        f'{SRC_("ozone", "aao", note=": computed here")}</figcaption></figure>'
+        f'<figure class="ss-wide"><h3>SAM\'s own memory: correlation with the next month</h3>{ss_persist()}<figcaption><b>{F()}</b> Month to month, SAM keeps only part of its sign '
+        f'(dashed: 95% significance); October to December are darker. <a class="mlink" href="#m-samstrat">Method</a> {SRC_("aao", note=": computed here")}</figcaption></figure>'
+        '</div></div>\n')
+
+
 def ext(key, alt):
     m = outl.get("images", {}).get(key)
     wh = png_size(m["file"]) if m else None
@@ -1288,8 +1480,7 @@ page = f"""<!doctype html>
 <main>
 
 <section id="now">
-<div class="now-top"><div><h1>{esc(head)}</h1></div>{findings_html}</div>
-{tiles_html}
+<div class="hero"><div class="hero-text"><p class="kicker">Week to {esc(nice_date(n34["as_of"]))}</p><h1>{esc(head)}</h1>{findings_html}</div>{tiles_html}</div>
 <p class="disclaimer">An independent summary built from public data each week. It is not a Bureau of Meteorology or NOAA product, and the states shown here are not official declarations: for those, see the <a href="https://www.bom.gov.au/climate/enso/">Bureau's Climate Driver Update</a>.</p>
 {stale_html}
 <figure class="map wide"><div class="scrollx">{img("maps/drivers_map.png", "Map from the tropics to Antarctica showing sea surface temperature anomalies, with each climate driver labelled at the region it describes and its latest value", first=True)}</div>
@@ -1355,18 +1546,10 @@ page = f"""<!doctype html>
 <section id="background">
 <div class="sh"><h2>Background</h2><p>How each driver works, and how past seasons played out.</p></div>
 <div class="bg" id="history"><h3>How past seasons played out</h3><p class="hx-note">Rainfall as % departure from the 1991–2020 average (Bureau AGCD, 1950–2024; SAM from 1979). n = seasons; † = fewer than five, drawn paler. Hover a cell for its years. History, not a forecast. <a class="mlink" href="#m-history">Method</a></p>
-<div class="two">
-<figure><h3>Summer (December–February)</h3><div class="scrollx">{hist_heat("DJF")}</div><figcaption><b>{F()}</b> Mean summer rainfall by driver state and region. <a class="mlink" href="#m-history">Method</a> {SRC_("agcd", "roni", "aao", note=": rainfall from AGCD")}</figcaption></figure>
-<figure><h3>Spring (September–November)</h3><div class="scrollx">{hist_heat("SON")}</div><figcaption><b>{F()}</b> Mean spring rainfall by driver state and region. <a class="mlink" href="#m-history">Method</a> {SRC_("agcd", "roni", "ersst", "aao", note=": rainfall from AGCD")}</figcaption></figure>
-</div>
-<h3 class="hx-sub">Two drivers together</h3>
-<div class="two">
-<figure><h3>South-eastern Australia, spring</h3><p class="ht-lead">{esc(hist_sentence('Southeastern Australia', 'SON', 'IOD', 'springs'))}</p>{hist_table('Southeastern Australia', 'SON', 'IOD', IOD_C)}<figcaption><b>{F()}</b> Spring (September–November) rainfall by ENSO and IOD state, 1950–2024. <a class="mlink" href="#m-history">Method</a> {SRC_("agcd", "roni", "ersst", note=": rainfall from AGCD; ENSO from RONI; IOD from ERSSTv6")}</figcaption></figure>
-<figure><h3>Australia, summer</h3><p class="ht-lead">{esc(hist_sentence('Australia', 'DJF', 'SAM', 'summers'))}</p>{hist_table('Australia', 'DJF', 'SAM', SAM_C)}<figcaption><b>{F()}</b> Summer (December–February) rainfall by ENSO and SAM state, 1979–80 to 2023–24. <a class="mlink" href="#m-history">Method</a> {SRC_("agcd", "roni", "aao", note=": rainfall from AGCD; ENSO from RONI; SAM from CPC")}</figcaption></figure>
-</div>
+{hist_panels()}
 </div>
 
-<div class="bg" id="bg-enso"><h3>ENSO</h3><p>El Niño weakens the trade winds and shifts tropical rain east, away from Australia; its influence varies by season and region ({cite("risbey")}).</p><figure><h3>How El Niño works</h3><div class="scrollx">{schematics.enso(classes['ENSO'])}</div><figcaption><b>{F()}</b> In El Niño the trades weaken, warm water and rising air shift east, and air sinks over Australia. <span class="src">Drawn for this page, after <a href="https://www.bom.gov.au/climate/enso/">the Bureau's explainer</a>.</span></figcaption></figure></div>
+{ss_block()}<div class="bg" id="bg-enso"><h3>ENSO</h3><p>El Niño weakens the trade winds and shifts tropical rain east, away from Australia; its influence varies by season and region ({cite("risbey")}).</p><figure><h3>How El Niño works</h3><div class="scrollx">{schematics.enso(classes['ENSO'])}</div><figcaption><b>{F()}</b> In El Niño the trades weaken, warm water and rising air shift east, and air sinks over Australia. <span class="src">Drawn for this page, after <a href="https://www.bom.gov.au/climate/enso/">the Bureau's explainer</a>.</span></figcaption></figure></div>
 <div class="bg" id="bg-iod"><h3>Indian Ocean Dipole</h3><p>A positive IOD cools the eastern Indian Ocean and reduces winter–spring rain over southern Australia ({cite("risbey")}). South-eastern droughts have lacked negative IOD events ({cite("ummenhofer")}), and ENSO and the IOD interact ({cite("cai")}).</p><figure><h3>How the IOD works</h3><div class="scrollx">{schematics.iod(classes['IOD'])}</div><figcaption><b>{F()}</b> Positive IOD: cool water off Indonesia shifts rising air west, so less moisture reaches Australia. <span class="src">Drawn for this page, after <a href="https://doi.org/10.1038/43854">Saji et al. 1999</a>.</span></figcaption></figure></div>
 <div class="bg" id="bg-sam"><h3>Southern Annular Mode</h3><p>Positive SAM brings more summer rain to the southern mainland east coast and less to western Tasmania, and less winter rain to the far south-west and south-east ({cite("hendon")}). El Niño tends to coincide with negative SAM in summer ({cite("lheureux")}); the spring vortex also feeds down to SAM ({cite("lim19")}).</p><figure><h3>How SAM works</h3><div class="scrollx">{schematics.sam(classes['SAM'])}</div><figcaption><b>{F()}</b> Positive SAM holds the westerlies near Antarctica; negative SAM brings fronts north toward Australia. <span class="src">Drawn for this page, after <a href="https://doi.org/10.1175/JCLI4134.1">Hendon et al. 2007</a>.</span></figcaption></figure></div>
 <div class="bg" id="bg-mjo"><h3>Madden–Julian Oscillation</h3><p>An eastward-moving pulse of tropical cloud and rain that circles the globe in 30–60 days ({cite("wheeler")}).</p><figure><h3>Where the MJO is</h3><div class="scrollx">{schematics.mjo(mjo[-1]['phase'], mjo[-1]['amp'])}</div><figcaption><b>{F()}</b> In summer, phases 5–6 favour rain in northern Australia and phases 8, 1 and 2 suppress it ({cite("wheeler")}). <a class="mlink" href="#m-mjo">Method</a> <span class="src">Drawn for this page.</span></figcaption></figure></div>
@@ -1414,10 +1597,16 @@ page = f"""<!doctype html>
 </ul></details>
 <details id="m-history"><summary>History composites</summary><ul>
 <li>Seasonal rainfall from the Bureau of Meteorology's AGCD v1.0.3 (0.05°, sampled every 0.5°; CC BY-NC 4.0), 1950–2024, read from NCI's public THREDDS server; NCI's public copy is a fixed release ending in 2024. Values are the mean percent departure from each region's 1991–2020 seasonal average; tooltips give the share of seasons above the 1991–2020 median.</li>
-<li>Each season is classified by its own values, not by an event definition, so the years differ from the Bureau's lists of El Niño and IOD events. ENSO: that season's RONI against ±0.8 °C (the Bureau's threshold applied to NOAA's index; NOAA's own is ±0.5 °C). IOD: the season's ERSSTv6 DMI against ±0.4 °C, shown for winter and spring only. SAM: CPC's index averaged over the season, against ±0.5 (this page's choice; three-month means vary less than single months), from 1979. Single-driver rows use every season with that driver's state, whatever the others were doing.</li>
+<li>Each season is classified by its own values, not by an event definition, so the years differ from the Bureau's lists of El Niño and IOD events. ENSO: that season's RONI against ±0.8 °C (the Bureau's threshold applied to NOAA's index; NOAA's own is ±0.5 °C). IOD: the season's ERSSTv6 DMI against ±0.4 °C, shown for winter, spring and October–December only. October–December uses the October–December RONI, DMI and SAM means, labelled by calendar year. SAM: CPC's index averaged over the season, against ±0.5 (this page's choice; three-month means vary less than single months), from 1979. Single-driver rows use every season with that driver's state, whatever the others were doing.</li>
 <li>"Now" marks the current state: the latest season's RONI, the latest month's DMI and the last three months' SAM.</li>
 <li>Regions approximate the Bureau's: Northern / Southern Australia split at 26°S; South-eastern = south of 33.5°S and east of 135.5°E; South-western = south-west of a line from 30°S, 115°E; Tasmania.</li>
 <li>The composites are simple averages with no significance test; † marks cells resting on fewer than five seasons. Read the drivers together: in spring ENSO and the IOD tend to occur together, and part of ENSO's effect on south-eastern Australia reaches it through the Indian Ocean (<a href="https://doi.org/10.1175/2011JCLI4129.1">Cai et al. 2011</a>). The averages include any long-term trend over 1950–2024.</li>
+</ul></details>
+<details id="m-samstrat"><summary>SAM and the stratosphere</summary><ul>
+<li>Spring vortex: the October–November mean of the daily zonal-mean zonal wind at 60°S, 10 hPa from <a href="https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html">NASA Ozone Watch</a> (MERRA-2, analysed days only; 61 days a year), as an anomaly from its {esc(SS["clim_period"]) if SS else "1991–2020"} mean ({SS["clim_octnov"] if SS else ""} m/s). SAM: NOAA CPC's monthly AAO index; Dec–Feb is the mean of December and the following January and February.</li>
+<li>Correlations are Pearson r across years since 1980 (n in each tooltip), with two-sided p; the dashed lines mark 95% significance for that n. Detrended values remove a linear trend from both series first, because the ozone hole strengthened the spring vortex and pushed summer SAM positive over the same decades. October and November SAM overlap the months the vortex is averaged over, so they show co-variation, not lead.</li>
+<li>Correlation is not a forecast: a {SS["djf"]["r"] if SS else ""} correlation leaves most of the year-to-year variation in summer SAM unexplained. SAM's month-to-month persistence uses CPC's index from 1979.</li>
+<li>Published support: vortex anomalies precede same-sign SAM anomalies lasting more than two months (<a href="https://doi.org/10.1175/JAS-3321.1">Thompson et al. 2005</a>); weak spring vortices are followed by negative SAM and hot, dry extremes in eastern Australia (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>).</li>
 </ul></details>
 <details id="m-sources"><summary>Data, sources and outlooks</summary><ul>
 <li>Maps are drawn each week from NOAA OISST v2.1 (7-day mean SST anomaly) and GPCP v2.3 (tropical rainfall, 2.5° grid), against 1991–2020.</li>

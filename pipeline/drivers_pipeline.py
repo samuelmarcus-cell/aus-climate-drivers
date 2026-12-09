@@ -331,6 +331,9 @@ REGION_NAMES = list(region_masks(np.zeros(1), np.zeros(1)))
 
 # seasonal totals; DJF labelled by the year of its January
 SEAS4 = {"DJF": [12, 1, 2], "MAM": [3, 4, 5], "JJA": [6, 7, 8], "SON": [9, 10, 11]}
+# Seasons used for the history composites: the four standard seasons plus October-December, which
+# straddles spring and summer and is a common window for ENSO, IOD and SAM impacts in eastern Australia.
+SEAS_H = {**SEAS4, "OND": [10, 11, 12]}
 
 
 # ---------------------------------------------------------------------------
@@ -377,10 +380,24 @@ def seasonal(series, how="sum"):
     return out[g.count() == 3]                          # complete seasons only
 
 
-rain_sea = {n: seasonal(agcd[n]) for n in REGION_NAMES}           # history: Bureau AGCD, 1950-2024
-oni_sea = roni_df[roni_df.season.isin(SEAS4)].set_index(["season", "year"])["roni"]   # ENSO state from RONI
-dmi_sea = seasonal(dmi, "mean")
-sam_sea = seasonal(sam_s, "mean")
+def window(series, months, label, how="sum"):
+    """One three-month window that does not wrap the year end (e.g. OND), labelled by its calendar year."""
+    w = series[series.index.month.isin(months)]
+    g = w.groupby(w.index.year)
+    out = g.sum() if how == "sum" else g.mean()
+    out = out[g.count() == len(months)]                 # complete windows only
+    out.index = pd.MultiIndex.from_product([[label], out.index])
+    return out
+
+
+def seasonal_h(series, how="sum"):
+    return pd.concat([seasonal(series, how), window(series, SEAS_H["OND"], "OND", how)]).sort_index()
+
+
+rain_sea = {n: seasonal_h(agcd[n]) for n in REGION_NAMES}         # history: Bureau AGCD, 1950-2024
+oni_sea = roni_df[roni_df.season.isin(SEAS_H)].set_index(["season", "year"])["roni"]  # ENSO state from RONI
+dmi_sea = seasonal_h(dmi, "mean")
+sam_sea = seasonal_h(sam_s, "mean")
 
 
 def cls(v, thr, pos_lab, neg_lab):
@@ -402,12 +419,12 @@ comp = []
 CLASSES = {"ENSO": ["El Niño", "Neutral", "La Niña"], "IOD": ["Positive IOD", "Neutral", "Negative IOD"],
            "SAM": ["Positive SAM", "Neutral", "Negative SAM"]}
 for name, rs in rain_sea.items():
-    for sea in SEAS4:
+    for sea in SEAS_H:
         r = rs.xs(sea, level=0)
         base = r[(r.index >= CLIM[0]) & (r.index <= CLIM[1])]
         mean, med = base.mean(), base.median()
         for pair in [("ENSO", "IOD"), ("ENSO", "SAM")]:
-            if pair[1] == "IOD" and sea not in ("JJA", "SON"):
+            if pair[1] == "IOD" and sea not in ("JJA", "SON", "OND"):
                 continue                                    # the IOD is weak or absent outside winter-spring
             for a in CLASSES[pair[0]] + ["Any"]:
                 for b in CLASSES[pair[1]] + ["Any"]:

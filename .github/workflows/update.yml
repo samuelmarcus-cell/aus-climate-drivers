@@ -35,7 +35,7 @@ jobs:
       - name: Update data (incremental, using cache/)
         run: python pipeline/drivers_pipeline.py dashboard_data cache
       - name: Fetch outlooks, stratosphere data and the Bureau's SOI
-        run: python pipeline/outlooks.py dashboard_data
+        run: python pipeline/outlooks.py dashboard_data cache
       - name: Draw maps (the drivers map uses the values above)
         run: python pipeline/maps.py dashboard_data cache
       - name: Build the page
