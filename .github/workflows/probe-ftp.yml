@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for p in anon/home/ncc/www/awap/ anon/home/ncc/www/awap/rainfall/ anon/home/ncc/www/awap/rainfall/totals/ anon/home/ncc/www/awap/rainfall/totals/month/ anon/home/ncc/www/awap/rainfall/totals/month/grid/ anon/home/ncc/www/awap/rainfall/totals/month/grid/0.05/ anon/home/ncc/www/awap/rainfall/totals/month/grid/0.05/history/nat/ anon/home/ncc/www/awap/rainfall/rmonth/ anon/home/ncc/www/awap/temperature/ anon/home/ncc/www/awap/temperature/maxave/month/grid/0.05/ anon/home/ncc/www/awap/temperature/meanave/ anon/home/ncc/www/sco/grids/ anon/home/ncc/www/sst/ anon/home/ncc/www/rainfall/ anon/home/ozone/; do
-            echo "=== $p"; curl -s --max-time 60 --list-only "ftp://ftp.bom.gov.au/$p" | head -40 || echo "(failed)"
-          done
+          F=ftp://ftp.bom.gov.au/anon/home/ncc/www
+          echo "=== grids dated"; curl -s --max-time 60 "$F/sco/grids/" | grep -E "1202|1212|0103|0101" | head -12
+          echo "=== grids count"; curl -s --max-time 60 --list-only "$F/sco/grids/" | wc -l
+          echo "=== grids other kinds"; curl -s --max-time 60 --list-only "$F/sco/grids/" | sed -E 's/\.[0-9]{4}\.latest.*//' | sort | uniq -c
+          echo "=== head seasonal rain"; curl -s --max-time 60 "$F/sco/grids/rain.forecast.median.seasonal.1202.latest.arcgrid" | head -c 600; echo
+          for p in rainfall/totals/ rainfall/totals/month/ rainfall/totals/month/grid/ rainfall/totals/month/grid/0.05/ rainfall/totals/month/grid/0.05/latest/ sst/anom/ ; do echo "=== $p"; curl -s --max-time 60 "$F/$p" | tail -12; done
+          echo "=== SOI head"; curl -s --max-time 60 "$F/sco/soi/soiplaintext.html" | tail -8
