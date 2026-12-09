@@ -5,9 +5,6 @@ ENSO, the Indian Ocean Dipole, the Southern Annular Mode, the MJO, the subtropic
 blocking, and sea surface temperatures around Australia. It also shows how seasonal rainfall
 has played out in past years when ENSO combined with the IOD or SAM.
 
-The idea came from the 21CW Weather Cafe thread *Rain during an El Niño spring*, which asked
-for a "drivers dashboard" rather than a single-driver view.
-
 ## How it works
 
 ```
