@@ -16,11 +16,20 @@ site/build_site.py             turns those JSON files into one page   ->  _site/
 Everything is plain Python (numpy and pandas for the pipeline, standard library for the page).
 Every download is a read-only HTTPS request to NOAA CPC or NOAA PSL.
 
+## The data cache
+
+Gridded data (ERSSTv6, OISST, PREC/L, GHCN-CAMS, GPCP) are reduced as soon as they arrive to small
+series, such as a box-mean SST or a regional rainfall total, which are kept as CSV files in `cache/`.
+Each run downloads only new months (or days), plus the last six months (ten days for daily data),
+because NOAA revises recent values. The fixed 1991–2020 daily SST climatology is downloaded once. The
+weekly workflow commits the updated cache with `[skip ci]`. Delete `cache/` to force a full rebuild
+(about 25 minutes); a normal run takes a few minutes.
+
 ## Run it yourself
 
 ```bash
 pip install -r requirements.txt
-python pipeline/drivers_pipeline.py dashboard_data   # about 10 minutes
+python pipeline/drivers_pipeline.py dashboard_data cache   # a few minutes with the cache
 python site/build_site.py dashboard_data _site
 open _site/index.html
 ```
@@ -29,19 +38,34 @@ open _site/index.html
 
 | Driver | Index | Source |
 | --- | --- | --- |
-| ENSO | Weekly Niño 1+2, 3, 3.4, 4 SST anomalies; ONI; SOI | NOAA CPC |
-| IOD | Dipole Mode Index, weekly (OISST v2.1) and monthly (ERSSTv5), computed here | NOAA PSL |
+| ENSO | Relative Niño 3.4 (weekly, computed here from OISST v2.1); NOAA's RONI and monthly relative Niño 3.4; traditional Niño 3.4 and ONI for comparison; SOI | NOAA CPC, NOAA PSL |
+| IOD | Dipole Mode Index, weekly (OISST v2.1) and monthly (ERSSTv6), computed here | NOAA PSL |
 | SAM | Antarctic Oscillation index, monthly | NOAA CPC |
-| MJO | Real-time OLR MJO index (ROMI), shown in RMM convention | NOAA PSL |
-| Subtropical ridge | Intensity and latitude of max zonal-mean MSLP, 145–150°E, 20–50°S | NCEP/NCAR Reanalysis 1 |
-| Blocking | 0.5 × (U25 + U30 − U40 − 2U45 − U50 + U55 + U60) at 500 hPa, 140°E | NCEP/NCAR Reanalysis 1 |
-| Seas | Coral Sea, Tasman Sea, NW Australian seas, SE Indian Ocean SST anomalies | ERSSTv5 |
+| MJO | Real-time OLR MJO index (ROMI), plotted in RMM convention (x = PC2, y = −PC1) | NOAA PSL |
+| IPO | Tripole index (Henley et al. 2015), computed here; centred 13-year mean for the decadal phase | ERSSTv6 |
+| SPCZ | Mean latitude of maximum rainfall, 155°E–140°W, 0–30°S | GPCP v2.3 |
+| ITCZ / monsoon trough | Mean latitude of maximum rainfall, 110–150°E, 25°S–15°N (index defined here) | GPCP v2.3 |
+| Seas | Coral Sea, Tasman Sea, NW Australian seas, SE Indian Ocean, and the 20°S–20°N tropical mean | ERSSTv6 |
 | Rainfall | PREC/L 0.5° land analysis over regions approximating BoM's | NOAA PSL |
+| Temperature | GHCN-CAMS 0.5° land air temperature over the same regions | NOAA PSL |
 
-* Anomalies are from 1991–2020 (the ONI uses NOAA's centred 30-year bases).
-* Thresholds: ENSO ±0.8 °C and IOD ±0.4 °C (Bureau of Meteorology); SAM ±1 std (monthly), ±0.5 (seasonal).
-* The NCEP/NCAR Reanalysis 1 archive at NOAA PSL stopped updating in March 2026, so the ridge
-  and blocking indices end there until it resumes.
-* Bureau of Meteorology data files refuse automated downloads, so BoM's own IOD, SOI and RMM
-  indices are not used; values here will differ slightly from BoM's.
-* The rainfall composites are history, not a forecast.
+**ENSO uses relative indices.** The Bureau of Meteorology (since September 2025) and NOAA (since
+February 2026) measure ENSO with relative Niño indices: the Niño 3.4 anomaly minus the 20°S–20°N
+tropical-mean SST anomaly, rescaled to the traditional index's variance (L'Heureux et al. 2024,
+[doi:10.1175/JCLI-D-23-0406.1](https://doi.org/10.1175/JCLI-D-23-0406.1)). This keeps background ocean
+warming from inflating El Niño and hiding La Niña. The pipeline computes the scaling factor per calendar
+month from ERSSTv6 (1950–2020); its monthly relative index reproduces NOAA CPC's `Rnino34` series
+(r = 1.000, mean absolute difference 0.01 °C). The weekly relative index applies the same factors to
+OISST v2.1, so it can differ slightly from BoM's weekly value, which uses another SST analysis.
+
+* Anomalies are from 1991–2020.
+* Thresholds: ENSO ±0.8 °C and IOD ±0.4 °C (Bureau of Meteorology, which needs values to stay beyond
+  them before declaring an event); SAM ±1 std (monthly) and ±0.5 (seasonal).
+* ERSSTv5 was retired by NOAA/NCEI in June 2026; the pipeline uses ERSSTv6.
+* Not included: the subtropical ridge and blocking (their source, NCEP/NCAR Reanalysis 1, ended on
+  17 March 2026 when NCEP replaced CDAS with CORe), the stratospheric polar vortex (no open current
+  source; NASA Ozone Watch has it, from MERRA-2 and GEOS FP), and the PDO itself (NOAA PSL's copy stopped in 2025; the IPO covers the same pattern).
+* Bureau of Meteorology data files refuse automated downloads, so BoM's own indices and AGCD rainfall
+  are not used.
+* The rainfall composites are simple averages with no significance test. ENSO and the IOD are not
+  independent in spring, and long-term trends sit inside the averages. They are history, not a forecast.

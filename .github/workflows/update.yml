@@ -1,5 +1,9 @@
-# Weekly refresh: run the data pipeline, build the page, publish to GitHub Pages.
-# Runs Mondays 23:47 UTC (Tuesday 10:47 in Melbourne during daylight saving), and on demand.
+# Weekly refresh: update the data cache, build the page, publish to GitHub Pages.
+# Runs Mondays 23:47 UTC (Tuesday 10:47 in Melbourne during daylight saving), on demand, and on code pushes.
+#
+# The pipeline keeps small CSV series in cache/ and downloads only new months (plus a few recent ones,
+# which NOAA revises). This workflow commits the updated cache back to the repository with [skip ci],
+# so the commit does not start another run. Delete cache/ to force a full rebuild (about 25 minutes).
 name: Update dashboard
 
 on:
@@ -10,7 +14,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -21,17 +25,26 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Download data and compute indices (about 10 minutes)
-        run: python pipeline/drivers_pipeline.py dashboard_data
+      - name: Update data (incremental, using cache/)
+        run: python pipeline/drivers_pipeline.py dashboard_data cache
       - name: Build the page
         run: python site/build_site.py dashboard_data _site
+      - name: Commit the updated cache
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cache
+          if ! git diff --cached --quiet; then
+            git commit -m "Update data cache [skip ci]"
+            git push
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

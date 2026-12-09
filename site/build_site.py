@@ -86,34 +86,50 @@ status = {r["index"]: r for r in load("status")}
 by_driver = {}
 for r in load("status"):
     by_driver.setdefault(r["driver"], []).append(r)
-nino = load("nino_weekly")
-oni = load("oni")
+relw = load("rnino34_weekly")          # weekly relative and traditional Niño 3.4 (OISST, computed)
+roni = load("roni")                    # NOAA's official ENSO index since Feb 2026
+peaks = load("enso_peaks")
 dmi_w = load("dmi_weekly")
 sam = load("sam_monthly")
 mjo = load("mjo_daily")
 rain = load("rain_recent")
+temp = load("temp_recent")
 comp = {r["key"]: r for r in load("rain_composites")}
 classes = {r["driver"]: r["class"] for r in load("current_classes")}
 seas = load("seas_monthly")
+ipo = load("ipo_tpi")
+conv = load("convergence_zones")
 
-n34 = status["Niño 3.4 weekly SST anomaly"]
+n34 = status["Relative Niño 3.4, weekly"]
+trad = status["Traditional Niño 3.4, weekly"]
 dmiw = status["DMI weekly"]
-samr = status["SAM / AAO monthly"]
+samr = status["SAM / AAO, monthly mean"]
 mjor = by_driver["MJO"][0]
-oni_now = oni[-1]
-oni_record = oni_now["oni"] >= max(r["oni"] for r in oni)
+trop = status["Tropical mean SST (20°S–20°N)"]
+roni_now = roni[-1]
+cur_peak = next((p for p in peaks if p["current"]), None)
+top = peaks[0] if peaks else None
 
 # ---------------------------------------------------------------------------
-# Words that depend on the numbers
+# Words that depend on the numbers (strength by RONI, the official index)
 # ---------------------------------------------------------------------------
 enso = classes["ENSO"]
-if enso == "El Niño":
-    strength = "record-strength" if oni_record else ("strong" if oni_now["oni"] >= 1.5 else "moderate" if oni_now["oni"] >= 1.0 else "weak")
+rv = roni_now["roni"]
+if enso == "El Niño" or rv >= 0.5:
+    strength = "very strong" if rv >= 2.0 else "strong" if rv >= 1.5 else "moderate" if rv >= 1.0 else "weak"
     head = f"A {strength} El Niño"
-elif enso == "La Niña":
-    head = "La Niña" if oni_now["oni"] > -1.5 else "A strong La Niña"
+elif enso == "La Niña" or rv <= -0.5:
+    strength = "strong" if rv <= -1.5 else "moderate" if rv <= -1.0 else "weak"
+    head = f"A {strength} La Niña"
 else:
     head = "ENSO neutral"
+if cur_peak and cur_peak["rank"] == 1:
+    record_txt = " That is the strongest El Niño on NOAA's relative index since 1950."
+elif cur_peak and top:
+    record_txt = (f" So far that ranks {['', 'first', 'second', 'third', 'fourth', 'fifth'][min(cur_peak['rank'], 5)] if cur_peak['rank'] <= 5 else 'below the top five'}"
+                  f" since 1950 on that index, behind {top['event']} ({fmt_signed(top['peak_roni'])} °C), and the event may still strengthen.")
+else:
+    record_txt = ""
 iod = classes["IOD"]
 same_way = (enso == "El Niño" and iod == "Positive IOD") or (enso == "La Niña" and iod == "Negative IOD")
 if iod == "Neutral":
@@ -123,28 +139,32 @@ elif same_way:
 else:
     head += f", with a {iod.lower().replace('iod', 'IOD')}."
 
-lede = (f"Niño 3.4 sea surface temperatures sit {fmt_signed(n34['value'], 1)} °C from normal "
-        f"(week of {nice_date(n34['as_of'])}). The latest Oceanic Niño Index is {fmt_signed(oni_now['oni'])} °C"
-        + (", the highest since records began in 1950." if oni_record else ".")
-        + f" The Indian Ocean Dipole index is {fmt_signed(dmiw['value'])} °C and the Southern Annular Mode {fmt_signed(samr['value'])}.")
+lede = (f"The relative Niño 3.4 index, which both the Bureau of Meteorology and NOAA now use, is {fmt_signed(n34['value'], 2)} °C "
+        f"(week ending {nice_date(n34['as_of'])}), and NOAA's three-month RONI is {fmt_signed(rv)} °C ({roni_now['season']} {roni_now['year']})."
+        + record_txt
+        + f" The Indian Ocean Dipole index is {fmt_signed(dmiw['value'])} °C, and the Southern Annular Mode averaged {fmt_signed(samr['value'])} in "
+        + dt.date.fromisoformat(samr['as_of'][:10]).strftime('%B') + ".")
 
 latest_dates = [n34["as_of"], dmiw["as_of"], mjor["as_of"]]
 data_to = nice_date(max(latest_dates))
 
 # ---------------------------------------------------------------------------
-# Hero chart: last 52 weeks of Niño 3.4
+# Hero chart: weekly relative Niño 3.4 this year, with the traditional index for comparison
 # ---------------------------------------------------------------------------
-wk = [r["nino34"] for r in nino[-52:]]
-lo, hi, H = min(-1.5, min(wk) - 0.3), max(3, max(wk) + 0.5), 260
+wk = [r["rnino34"] for r in relw]
+wk_t = [r["nino34"] for r in relw]
+lo, hi, H = min(-1.5, min(wk + wk_t) - 0.3), max(3, max(wk + wk_t) + 0.4), 260
 hero_svg = (f'<svg viewBox="0 0 1000 {H}" preserveAspectRatio="none" role="img" '
-            f'aria-label="Weekly Niño 3.4 anomaly over the last 52 weeks" class="hero">'
+            f'aria-label="Weekly relative Niño 3.4 index this year, with the traditional index for comparison" class="hero">'
             f'<rect x="0" y="{y_of(0.8, lo, hi, H):.1f}" width="1000" height="{y_of(-0.8, lo, hi, H) - y_of(0.8, lo, hi, H):.1f}" fill="#E7ECF0"/>'
             f'<line x1="0" x2="1000" y1="{y_of(0, lo, hi, H):.1f}" y2="{y_of(0, lo, hi, H):.1f}" class="zero"/>'
+            f'<path d="{line_path(wk_t, 1000, H, lo, hi)}" fill="none" stroke="{MUTED}" stroke-width="1.5" stroke-dasharray="5 4" '
+            f'vector-effect="non-scaling-stroke"/>'
             f'<path d="{area_path(wk, 1000, H, lo, hi, lambda v: v)}" fill="{WARM if wk[-1] >= 0 else COOL}" fill-opacity=".12"/>'
             f'<path d="{line_path(wk, 1000, H, lo, hi)}" fill="none" stroke="{WARM if wk[-1] >= 0 else COOL}" stroke-width="2.5" '
             f'vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>')
-hero_first = dt.date.fromisoformat(nino[-52]["date"]).strftime("%b %Y")
-hero_last = dt.date.fromisoformat(nino[-1]["date"]).strftime("%b %Y")
+hero_first = dt.date.fromisoformat(relw[0]["date"]).strftime("%-d %b %Y")
+hero_last = dt.date.fromisoformat(relw[-1]["date"]).strftime("%-d %b %Y")
 hero_color = WARM if n34["value"] >= 0 else COOL
 
 # ---------------------------------------------------------------------------
@@ -171,52 +191,65 @@ def kind_of(state):
 
 
 soi = status["SOI (standardised)"]
+roni_row = by_driver["ENSO"][1]
 cards = [
-    card("ENSO · Niño 3.4", fmt_signed(n34["value"], 1), "°C", n34["state"].replace(" levels", ""), kind_of(n34["state"]),
+    card("ENSO · relative Niño 3.4", fmt_signed(n34["value"], 2), "°C", n34["state"].replace(" levels", ""), kind_of(n34["state"]),
          WARM if n34["value"] >= 0 else COOL, sparkline(wk, lo, hi, WARM if n34["value"] >= 0 else COOL),
-         f"Weekly anomaly, {fmt_signed(n34['change'], 1)} °C over 4 weeks. SOI {fmt_signed(soi['value'], 1)} ({soi['state']})."),
-    card("Indian Ocean Dipole", fmt_signed(dmiw["value"]), "°C", dmiw["state"].replace(" levels", ""), kind_of(dmiw["state"]),
+         f"Weekly, {fmt_signed(n34['change'], 2)} °C over 4 weeks. RONI {fmt_signed(rv)} °C; "
+         f"traditional index {fmt_signed(trad['value'], 1)} °C. SOI {fmt_signed(soi['value'], 1)}."),
+    card("Indian Ocean Dipole", fmt_signed(dmiw["value"]), "°C", dmiw["state"], kind_of(dmiw["state"].replace("Above positive", "Positive").replace("Below negative", "Negative")),
          WARM if dmiw["value"] >= 0 else COOL, sparkline([r["dmi"] for r in dmi_w], -1.2, 1.2, WARM if dmiw["value"] >= 0 else COOL),
-         f"Weekly DMI this year (thresholds ±0.4 °C). Latest month {fmt_signed(status['DMI monthly']['value'])} °C."),
-    card("Southern Annular Mode", fmt_signed(samr["value"]), "std", classes["SAM"] + " (3-mo)", kind_of(classes["SAM"]), INK,
+         dmiw["note"] + f". Latest month {fmt_signed(status['DMI monthly']['value'])} °C."),
+    card("Southern Annular Mode", fmt_signed(samr["value"]), "std", "Monthly mean", "neutral", INK,
          sparkline([r["sam"] for r in sam[-36:]], -2.6, 2.6, INK),
-         f"Monthly AAO index, last 3 years. Latest month {nice_date(samr['as_of'])[3:]}."),
+         f"{dt.date.fromisoformat(samr['as_of'][:10]).strftime('%B')} average, last 3 years shown. SAM swings over 1–3 weeks, "
+         "so check BoM's daily index for this week."),
     card("Madden–Julian Oscillation", f"{mjor['value']:.2f}", "amplitude", mjor["state"], "neutral", COOL,
          sparkline([r["amp"] for r in mjo], 0, max(2, max(r["amp"] for r in mjo)), COOL),
          f"Daily amplitude, last 120 days (1 = active). As of {nice_date(mjor['as_of'])}."),
 ]
 for r in by_driver["Seas"]:
     if r["index"].startswith("Tasman"):
+        others = [x for x in by_driver["Seas"] if not x["index"].startswith("Tasman") and not x["index"].startswith("Tropical")]
         cards.append(card("Tasman Sea SST", fmt_signed(r["value"]), "°C", r["state"].replace(" than normal", ""), kind_of(r["state"]), WARM if r["value"] >= 0 else COOL,
                           sparkline([x["tasman"] for x in seas[-36:]], -1.5, 2, WARM),
-                          "Monthly anomaly, last 3 years. " + "; ".join(f"{x['index'].replace(' SST', '')} {fmt_signed(x['value'])}" for x in by_driver["Seas"] if not x["index"].startswith("Tasman")) + " °C."))
-st = by_driver["STR"][0]
-stale = st["note"] != ""
-cards.append(card("Subtropical ridge", fmt_signed(st["value"]), "hPa", "Data paused" if stale else st["state"], "neutral", INK,
-                  '<div style="height:56px"></div>',
-                  f"Intensity anomaly, {nice_date(st['as_of'])[3:]}" + (", the last month in the source archive." if stale else ".")
-                  + f" Blocking index {fmt_signed(by_driver['Blocking'][0]['value'], 1)} m/s."))
-
+                          "Monthly anomaly, last 3 years. " + "; ".join(f"{x['index'].replace(' SST', '')} {fmt_signed(x['value'])}" for x in others)
+                          + f" °C. Whole tropics {fmt_signed(trop['value'])} °C."))
+ipo_row, spcz_row, itcz_row = by_driver["IPO"][0], by_driver["SPCZ"][0], by_driver["ITCZ"][0]
+cz = [r for r in conv if r["spcz_anom"] is not None]
+cards.append(card("Interdecadal Pacific Osc.", fmt_signed(ipo_row["value"]), "°C", ipo_row["state"].replace(" phase", ""),
+                  kind_of(ipo_row["state"].replace("Positive (warm)", "Warmer").replace("Negative (cool)", "Cooler")), INK,
+                  sparkline([r["tpi_13yr"] for r in ipo if r["tpi_13yr"] is not None][-480:], -0.8, 0.8, INK),
+                  "Tripole index, last 12 months. Line: 13-year mean over 40 years. " + ipo_row["note"] + "."))
+cards.append(card("SPCZ position", fmt_signed(spcz_row["value"], 1), "° lat", spcz_row["state"], "neutral", COOL,
+                  sparkline([r["spcz_anom"] for r in cz[-36:]], -8, 8, COOL),
+                  f"{dt.date.fromisoformat(spcz_row['as_of'][:10]).strftime('%b %Y')} anomaly (+ = north). " + spcz_row["note"] + "."))
+cards.append(card("ITCZ / monsoon trough", fmt_signed(itcz_row["value"], 1), "° lat", itcz_row["state"], "neutral", COOL,
+                  sparkline([r["itcz_anom"] for r in cz[-36:]], -8, 8, COOL),
+                  f"{dt.date.fromisoformat(itcz_row['as_of'][:10]).strftime('%b %Y')} anomaly over 110–150°E (+ = north). " + itcz_row["note"] + "."))
 # ---------------------------------------------------------------------------
-# ONI since 1980
+# RONI since 1980 (official index), axis labels at their real dates
 # ---------------------------------------------------------------------------
-oni80 = [r["oni"] for r in oni if r["year"] >= 1980]
-olo, ohi = -2.4, max(3, max(oni80) + 0.2)
-oni_svg = (f'<svg viewBox="0 0 1000 220" preserveAspectRatio="none" role="img" aria-label="Oceanic Niño Index since 1980" class="oni">'
-           f'<path d="{area_path(oni80, 1000, 220, olo, ohi, lambda v: max(v, 0))}" fill="{WARM}"/>'
-           f'<path d="{area_path(oni80, 1000, 220, olo, ohi, lambda v: min(v, 0))}" fill="{COOL}"/>'
+r80_rows = [r for r in roni if r["year"] >= 1980]
+r80 = [r["roni"] for r in r80_rows]
+olo, ohi = -2.4, max(2.8, max(r80) + 0.2)
+oni_svg = (f'<svg viewBox="0 0 1000 220" preserveAspectRatio="none" role="img" aria-label="Relative Oceanic Niño Index since 1980" class="oni">'
+           f'<path d="{area_path(r80, 1000, 220, olo, ohi, lambda v: max(v, 0))}" fill="{WARM}"/>'
+           f'<path d="{area_path(r80, 1000, 220, olo, ohi, lambda v: min(v, 0))}" fill="{COOL}"/>'
            f'<line x1="0" x2="1000" y1="{y_of(0, olo, ohi, 220):.1f}" y2="{y_of(0, olo, ohi, 220):.1f}" class="zero"/></svg>')
 
-# axis labels placed at their real dates (ONI rows are evenly spaced months)
-oni80_rows = [r for r in oni if r["year"] >= 1980]
-def oni_pos(season, year):
-    i = next((k for k, r in enumerate(oni80_rows) if r["season"] == season and r["year"] == year), None)
-    return None if i is None else 100 * i / (len(oni80_rows) - 1)
-marks = [("1980", 0, "left"), ("1997–98", oni_pos("NDJ", 1997), "center"), ("2015–16", oni_pos("NDJ", 2015), "center"),
-         (str(oni_now["year"]), 100, "right")]
+
+def r_pos(season, year):
+    i = next((k for k, r in enumerate(r80_rows) if r["season"] == season and r["year"] == year), None)
+    return None if i is None else 100 * i / (len(r80_rows) - 1)
+
+
+marks = [("1982–83", r_pos("NDJ", 1982), "center"), ("1997–98", r_pos("NDJ", 1997), "center"),
+         ("2015–16", r_pos("NDJ", 2015), "center"), (str(roni_now["year"]), 100, "right")]
 oni_axis = "".join(
     f'<span style="position:absolute;{"left:0" if a == "left" else "right:0" if a == "right" else f"left:{p:.1f}%;transform:translateX(-50%)"}">{t}</span>'
     for t, p, a in marks if p is not None)
+peak_list = "; ".join(f"{p['event']} {fmt_signed(p['peak_roni'])}" + (" (so far)" if p["current"] else "") for p in peaks[:5])
 
 # ---------------------------------------------------------------------------
 # MJO phase diagram (RMM convention; SVG y points down, so flip RMM2)
@@ -253,6 +286,31 @@ for reg in regions:
         heat.append(f'<span class="mono hc" title="{esc(tip)}" style="background:{bg};color:{fg}">{fmt_signed(v, 0) if v is not None else "–"}</span>')
 heat.append("</div>")
 
+
+def tshade(v):
+    """Blue (cool) to red (warm) fill for a temperature anomaly in deg C, saturating at 2.5."""
+    if v is None:
+        return "#EDF0F2", MUTED
+    t = max(-1, min(1, v / 2.5))
+    k = abs(t)
+    bg = (f"rgb({round(242 - 58 * k)},{round(243 - 176 * k)},{round(244 - 197 * k)})" if t > 0 else
+          f"rgb({round(242 - 198 * k)},{round(243 - 133 * k)},{round(244 - 86 * k)})")
+    return bg, "#FFFFFF" if k > 0.6 else INK
+
+
+tmonths = sorted({r["date"] for r in temp})[-12:]
+tcell = {(r["region"], r["date"]): r for r in temp}
+theat = ['<div class="heat" style="grid-template-columns:200px repeat(12,minmax(44px,1fr))"><span></span>']
+theat += [f'<span class="mono mth">{dt.date.fromisoformat(m).strftime("%b %y")}</span>' for m in tmonths]
+for reg in regions:
+    theat.append(f'<span class="reg">{esc(reg)}</span>')
+    for m in tmonths:
+        r = tcell.get((reg, m))
+        v = r["anom_c"] if r else None
+        bg, fg = tshade(v)
+        theat.append(f'<span class="mono hc" style="background:{bg};color:{fg}">{fmt_signed(v, 1) if v is not None else "–"}</span>')
+theat.append("</div>")
+
 # ---------------------------------------------------------------------------
 # History tables
 # ---------------------------------------------------------------------------
@@ -266,9 +324,10 @@ def hist_table(region, season, other, other_classes):
             v = r["anom_pct"] if r and r["n"] else None
             bg, fg = shade(v)
             now = e == classes["ENSO"] and o == classes[other]
-            rows.append(f'<div class="hcell{" now" if now else ""}" style="background:{bg};color:{fg}" title="{esc(r["years"] if r else "")}">'
+            small = bool(r) and 0 < r["n"] < 5
+            rows.append(f'<div class="hcell{" now" if now else ""}{" small" if small else ""}" style="background:{bg};color:{fg}" title="{esc(r["years"] if r else "")}">'
                         f'<div class="serif hv">{fmt_signed(v, 0) + "%" if v is not None else "—"}</div>'
-                        f'<div class="mono hn">n = {r["n"] if r else 0}</div></div>')
+                        f'<div class="mono hn">n = {r["n"] if r else 0}{" · small sample" if small else ""}</div></div>')
     rows.append("</div>")
     return "".join(rows)
 
@@ -325,10 +384,11 @@ svg.mjo{width:100%;max-width:300px;aspect-ratio:1;display:block;margin:0 auto}sv
 .reg{font-size:14px;align-self:center}.hc{font-size:12px;text-align:center;padding:10px 0;border-radius:6px}
 .histgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:32px}
 .hist{display:grid;gap:6px;min-width:420px}.hh{font-size:12px;color:#5B6470;text-align:center;align-self:end}
-.hcell{padding:16px 8px;border-radius:10px;text-align:center}.hcell.now{outline:2px solid #16212B;outline-offset:-2px}
+.hcell{padding:16px 8px;border-radius:10px;text-align:center}.hcell.small{opacity:.55}.hcell.now{outline:2px solid #16212B;outline-offset:-2px}
 .hv{font-size:28px;line-height:1}.hn{font-size:11px;margin-top:4px;opacity:.85}
 details{background:#FFFFFF;border:1px solid #DCE2E7;border-radius:14px;padding:20px}
-details summary{cursor:pointer;font-weight:600}details ul{margin:12px 0 0;padding-left:1.2em;color:#3A4450}
+details summary{cursor:pointer;font-weight:600}details ul{margin:8px 0 0;padding-left:1.2em;color:#3A4450}details ul li{margin-bottom:6px}details h4{margin:16px 0 0;font-size:14px}
+.links{margin:0;padding-left:1.2em;color:#3A4450}.links li{margin-bottom:4px}
 footer{border-top:1px solid #D3DAE0;padding-top:24px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;font-size:13px;color:#5B6470}
 @media (max-width:640px){.wrap{padding:32px 18px 48px;gap:40px}.bignum{font-size:88px}.herorow figure{grid-column:auto}}
 """
@@ -355,11 +415,11 @@ page = f"""<!doctype html>
 
 <section class="herorow">
 <div style="display:flex;flex-direction:column;gap:6px">
-<span class="eyebrow">Niño 3.4, week of {nice_date(n34['as_of'])}</span>
+<span class="eyebrow">Relative Niño 3.4, week ending {nice_date(n34['as_of'])}</span>
 <span class="serif bignum" style="color:{hero_color}">{fmt_signed(n34['value'], 1)}°</span>
-<span style="color:#3A4450">El Niño threshold +0.8 °C, La Niña −0.8 °C. {fmt_signed(n34['change'], 1)} °C in four weeks.</span>
+<span style="color:#3A4450">El Niño threshold +0.8 °C, La Niña −0.8 °C (Bureau of Meteorology). {fmt_signed(n34['change'], 2)} °C in four weeks.</span>
 </div>
-<figure>{hero_svg}<figcaption><span class="mono">{hero_first}</span><span>Shaded band: neutral range, ±0.8 °C</span><span class="mono">{hero_last}</span></figcaption></figure>
+<figure>{hero_svg}<figcaption><span class="mono">{hero_first}</span><span>Solid: relative index. Dashed: traditional index, inflated by background ocean warming. Band: ±0.8 °C</span><span class="mono">{hero_last}</span></figcaption></figure>
 </section>
 
 <section style="display:flex;flex-direction:column;gap:20px">
@@ -369,10 +429,10 @@ page = f"""<!doctype html>
 
 <section class="two">
 <article class="panel"><h3>ENSO since 1980</h3>
-<p class="note">Oceanic Niño Index (3-month running mean). Latest: {fmt_signed(oni_now['oni'])} °C ({oni_now['season']} {oni_now['year']}){", the highest on record" if oni_record else ""}.</p>
+<p class="note">NOAA's Relative Oceanic Niño Index (RONI), its official ENSO index since February 2026. Strongest El Niño peaks since 1950: {esc(peak_list)} °C.</p>
 {oni_svg}<div class="mono" style="position:relative;height:18px;font-size:12px;color:#5B6470">{oni_axis}</div></article>
 <article class="panel"><h3>MJO, last 40 days</h3>
-<p class="note">Now in phase {mjo[-1]['phase']}, amplitude {mjo[-1]['amp']:.2f} (inside the circle = weak). The track ends at the dot.</p>
+<p class="note">Now in phase {mjo[-1]['phase']}, amplitude {mjo[-1]['amp']:.2f} (inside the circle = weak). The track ends at the dot. In summer, active phases 5–6 raise the chance of above-median weekly rain across northern Australia, and phases 8, 1 and 2 lower it.</p>
 {mjo_svg}</article>
 </section>
 
@@ -381,25 +441,54 @@ page = f"""<!doctype html>
 <div class="scroll">{''.join(heat)}</div>
 </section>
 
+<section style="display:flex;flex-direction:column;gap:16px">
+<div class="secthead"><h2>Temperature, last 12 months</h2><span style="font-size:13px;color:#5B6470">Mean air temperature, °C above or below the 1991–2020 mean for each month</span></div>
+<div class="scroll">{''.join(theat)}</div>
+</section>
+
 <section style="display:flex;flex-direction:column;gap:20px">
-<div style="display:flex;flex-direction:column;gap:8px;max-width:70ch"><h2>What history says</h2>
-<p class="note">Seasonal rainfall since 1950 (SAM since 1979), grouped by the state of two drivers. The outlined cell is this year's combination; n is the number of years. History, not a forecast: no two events play out the same.</p></div>
+<div style="display:flex;flex-direction:column;gap:8px;max-width:72ch"><h2>What history says</h2>
+<p class="note">Seasonal rainfall since 1950 (SAM since 1979), grouped by the state of two drivers. ENSO states use NOAA's relative index (RONI ±0.8 °C). The outlined cell is this year's combination; n is the number of years, and faded cells rest on fewer than five. History, not a forecast: no two events play out the same.</p>
+<p class="note">Read the rows and columns together, not as separate effects. In spring ENSO and the IOD tend to occur together, and much of ENSO's effect on south-eastern Australia arrives through the Indian Ocean. Long-term drying in the south-west and south-east also sits inside these averages.</p></div>
 <div class="histgrid">
 <div class="panel"><h3>South-eastern Australia, spring</h3><p class="note">{esc(hist_sentence('Southeastern Australia', 'SON', 'IOD', 'springs'))}</p><div style="overflow-x:auto">{hist_table('Southeastern Australia', 'SON', 'IOD', IOD_C)}</div></div>
 <div class="panel"><h3>Australia, summer</h3><p class="note">{esc(hist_sentence('Australia', 'DJF', 'SAM', 'summers'))}</p><div style="overflow-x:auto">{hist_table('Australia', 'DJF', 'SAM', SAM_C)}</div></div>
 </div>
 </section>
 
-<details><summary>Methods, thresholds and caveats</summary><ul>
-<li>Anomalies use a 1991–2020 base, except the ONI (NOAA's centred 30-year bases).</li>
-<li>Thresholds: ENSO ±0.8 °C and IOD ±0.4 °C (Bureau of Meteorology); SAM ±1 std monthly and ±0.5 for seasonal and 3-month means.</li>
-<li>The IOD is computed from NOAA OISST (weekly) and ERSSTv5 (monthly); the MJO uses NOAA's real-time OMI in RMM convention.</li>
-<li>Rainfall is NOAA PREC/L 0.5° land analysis over regions approximating the Bureau's; recent months can be revised.</li>
-<li>The subtropical ridge and blocking index come from NCEP/NCAR Reanalysis 1, whose NOAA archive stopped updating in March 2026.</li>
-<li>All data files behind this page: <a href="data/">data/</a>.</li>
+<section class="panel" style="gap:10px">
+<h3>Official outlooks</h3>
+<p class="note">This page shows observed conditions only. For what comes next, use the agencies' forecasts:</p>
+<ul class="links">
+<li><a href="https://www.bom.gov.au/climate/enso/">Bureau of Meteorology: climate driver update</a> and <a href="https://www.bom.gov.au/climate/outlooks/">long-range forecast</a> (ACCESS-S)</li>
+<li><a href="https://www.ecmwf.int/node/37665">ECMWF SEAS5 Niño plumes</a> (ECMWF also contributes to the Copernicus C3S multi-system seasonal forecast)</li>
+<li><a href="https://www.metoffice.gov.uk/research/climate/seasonal-to-decadal/gpc-outlooks">Met Office long-range outlooks (GloSea)</a></li>
+<li><a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/">NOAA CPC ENSO diagnostic discussion</a> and <a href="https://wmo.int/resources/publication-series/global-seasonal-climate-updates">WMO Global Seasonal Climate Update</a></li>
+</ul>
+</section>
+
+<details><summary>Methods, sources and known gaps</summary>
+<h4>Methods</h4><ul>
+<li><b>ENSO.</b> Relative Niño 3.4 = S × (Niño 3.4 anomaly − 20°S–20°N tropical mean SST anomaly), with S per calendar month from ERSSTv6 (1950–2020), following <a href="https://doi.org/10.1175/JCLI-D-23-0406.1">L'Heureux et al. 2024</a> and <a href="https://doi.org/10.1088/1748-9326/abe9ed">van Oldenborgh et al. 2021</a>. The weekly index is computed here from NOAA OISST v2.1, so it differs slightly from BoM's (which uses its own SST analysis); the monthly RONI is NOAA CPC's. The traditional index is shown for comparison only.</li>
+<li><b>IOD.</b> Dipole Mode Index: 50–70°E, 10°S–10°N minus 90–110°E, 10°S–0 (<a href="https://doi.org/10.1038/43854">Saji et al. 1999</a>), weekly from OISST v2.1 and monthly from ERSSTv6. Threshold ±0.4 °C (BoM); BoM declares an event only when values stay beyond it.</li>
+<li><b>SAM.</b> NOAA CPC Antarctic Oscillation index, monthly. Positive SAM brings more rain to the southern part of the mainland east coast and less to western Tasmania in spring–summer, and less rain to the far south-west and parts of the south-east in winter (<a href="https://doi.org/10.1175/JCLI4134.1">Hendon et al. 2007</a>).</li>
+<li><b>MJO.</b> NOAA's real-time OLR MJO index (ROMI), plotted with PC2 on x and −PC1 on y to match RMM phases (<a href="https://doi.org/10.1175/MWR-D-13-00301.1">Kiladis et al. 2014</a>). Impacts: <a href="https://doi.org/10.1175/2008JCLI2595.1">Wheeler et al. 2009</a>, <a href="https://doi.org/10.1175/JCLI-D-22-0357.1">Cowan et al. 2023</a>.</li>
+<li><b>IPO.</b> Tripole index: SST anomaly 10°S–10°N, 170°E–90°W minus the mean of 25–45°N, 140°E–145°W and 50–15°S, 150°E–160°W, from ERSSTv6 (<a href="https://doi.org/10.1007/s00382-015-2525-1">Henley et al. 2015</a>); a centred 13-year mean stands in for their Chebyshev filter.</li>
+<li><b>SPCZ and ITCZ.</b> Latitude of maximum GPCP v2.3 rainfall at each longitude, averaged over 155°E–140°W, 0–30°S (SPCZ; method reviewed by <a href="https://doi.org/10.1038/s43017-020-0078-2">Brown et al. 2020</a>) and over 110–150°E, 25°S–15°N (Australian-sector ITCZ / monsoon trough).</li>
+<li><b>Rainfall and temperature.</b> NOAA PREC/L 0.5° (<a href="https://doi.org/10.1175/1525-7541%282002%29003%3C0249:GLPAYM%3E2.0.CO;2">Chen et al. 2002</a>) and GHCN-CAMS 0.5° land analyses, over regions approximating BoM's. Anomalies use 1991–2020. Thresholds: ENSO ±0.8 °C, IOD ±0.4 °C (BoM); SAM ±1 std monthly, ±0.5 seasonal (my choice).</li>
+<li>All data files behind this page: <a href="data/">data/</a>. Every file carries the code that made it.</li>
+</ul>
+<h4>Known gaps</h4><ul>
+<li>The subtropical ridge and atmospheric blocking (the blocking index at 140°E, <a href="https://doi.org/10.1175/MWR-D-13-00040.1">Pook et al. 2013</a>) are not shown. Their source, NOAA's NCEP/NCAR Reanalysis 1, ended on 17 March 2026 when NCEP replaced CDAS with CORe, and CORe is not yet on a server this pipeline can read.</li>
+<li>SAM is a monthly mean. It changes within days, so this week's value can differ (check BoM's daily index). El Niño tends to favour negative SAM in spring–summer.</li>
+<li>The stratospheric polar vortex is not shown yet: no current data source is open to this pipeline since NCEP/NCAR Reanalysis 1 ended. Its surface effect is mainly a spring one: weak spring vortices push SAM negative and raise the odds of hot, dry extremes in eastern Australia (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>). In winter the vortex mostly expands and contracts and usually has little surface effect, but the July–August 2024 warmings were followed by record negative daily SAM in early August (<a href="https://doi.org/10.1029/2025JD045089">Lim et al. 2025</a>). NASA's <a href="https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html">Ozone Watch</a> tracks the vortex with MERRA-2 and GEOS FP.</li>
+<li>The PDO itself is not shown: NOAA's copy here stopped in 2025. The IPO tripole index covers the same Pacific-wide decadal pattern, and is the form most used for Australia (<a href="https://doi.org/10.1007/s003820050284">Power et al. 1999</a>).</li>
+<li>The SPCZ and ITCZ positions are simple rainfall-maximum latitudes from 2.5° GPCP data, so month-to-month noise is large; the ITCZ index is defined here, not taken from the literature.</li>
+<li>Rainfall and temperature are NOAA gauge analyses, not BoM's AGCD, and recent months rest on fewer stations. The Murray–Darling Basin and states are not separated.</li>
+<li>The composites are simple averages with no significance test, and ENSO and the IOD are not independent in spring (<a href="https://doi.org/10.1175/2011JCLI4129.1">Cai et al. 2011</a>).</li>
 </ul></details>
 
-<footer><span>Sources: NOAA CPC (Niño, ONI, SOI, SAM) and NOAA PSL (ERSSTv5, OISST, ROMI, PREC/L, NCEP/NCAR R1).</span><span>Built {built}</span></footer>
+<footer><span>Sources: NOAA CPC (RONI, relative and traditional Niño 3.4, SOI, SAM) and NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3, PREC/L, GHCN-CAMS).</span><span>Built {built}</span></footer>
 </div>
 </body>
 </html>
