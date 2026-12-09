@@ -11,6 +11,5 @@ jobs:
     steps:
       - run: |
           F=ftp://ftp.bom.gov.au/anon/home/ncc/www
-          for p in rainfall/totals/daily/ ; do echo "=== $p"; curl -s --max-time 60 "$F/$p"; done
-          for d in $(curl -s --max-time 60 --list-only "$F/rainfall/totals/daily/"); do echo "=== daily/$d"; curl -s --max-time 60 "$F/rainfall/totals/daily/$d/" | tail -6; done
-          echo "=== clim_data"; curl -s --max-time 60 "ftp://ftp.bom.gov.au/anon/gen/clim_data/"
+          for p in "" rainfall/ rainfall/decile/ rainfall/decile/3month/ rainfall/decile/3month/colour/ temperature/ temperature/maxave/ temperature/maxave/decile/ temperature/maxave/decile/3month/ temperature/maxave/decile/3month/colour/; do
+            echo "=== $p"; curl -s --max-time 60 --list-only "$F/$p" | head -40; done
