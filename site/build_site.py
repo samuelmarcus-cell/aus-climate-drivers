@@ -173,7 +173,10 @@ if cur_peak and cur_peak["rank"] == 1:
     record_txt = " That is the strongest El Niño on NOAA's relative index since 1950."
 elif cur_peak and top:
     record_txt = (f" So far that ranks {['', 'first', 'second', 'third', 'fourth', 'fifth'][min(cur_peak['rank'], 5)] if cur_peak['rank'] <= 5 else 'below the top five'}"
-                  f" since 1950 on that index, behind {top['event']} ({fmt_signed(top['peak_roni'])} °C), and the event may still strengthen.")
+                  f" since 1950 on that index, behind {top['event']} ({fmt_signed(top['peak_roni'])} °C).")
+    _djf = next((r for r in outl.get("enso_strengths", {}).get("rows", []) if r["season"] == "DJF"), None)
+    if _djf:
+        record_txt += f" NOAA CPC gives a {_djf['p'][-1]}% chance that December–February RONI reaches +2.0 °C or more."
 else:
     record_txt = ""
 iod = classes["IOD"]
@@ -283,7 +286,7 @@ stack.append('<div class="stk-row stk-ax"><div></div><div class="stk-years">'
 # ---------------------------------------------------------------------------
 # Detail charts: plain SVG line/bar charts with axes
 # ---------------------------------------------------------------------------
-def chart(W, H, ylo, yhi, yticks, xlabels, layers, band=None, label="", ylab="", right_axis=False):
+def chart(W, H, ylo, yhi, yticks, xlabels, layers, band=None, label="", ylab="", right_axis=False, tips=None):
     """layers: list of ('line'|'area'|'bars', values, options). xlabels: (fraction 0-1, text)."""
     L, R, T, B = 34, (30 if right_axis else 6), 18, 20
     pw, ph = W - L - R, H - T - B
@@ -319,8 +322,15 @@ def chart(W, H, ylo, yhi, yticks, xlabels, layers, band=None, label="", ylab="",
                 if v is None:
                     continue
                 y0, y1 = sorted((Y(0), Y(v)))
-                out.append(f'<rect x="{L + i * bw + bw * 0.12:.1f}" y="{y0:.1f}" width="{bw * 0.76:.1f}" height="{max(y1 - y0, .5):.1f}" '
+                out.append(f'<rect x="{L + i * bw + bw * 0.12:.1f}" y="{y0:.1f}" width="{bw * 0.76:.1f}" height="{max(y1 - y0, .5):.1f}" pointer-events="none" '
                            f'fill="{RDBU[4] if v > 0 else RDBU[0]}"/>')
+    if tips:                                   # one invisible column per data point: hover or tap shows its value
+        n = len(tips)
+        bars = any(k == "bars" for k, _, _ in layers)          # bar charts centre each value in its own slot
+        cw = pw / n if bars else pw / max(1, n - 1)
+        for i, t in enumerate(tips):
+            x0 = L + i * cw if bars else L + i * cw - cw / 2
+            out.append(f'<rect x="{max(L, x0):.2f}" y="{T}" width="{min(cw, W - R - max(L, x0)):.2f}" height="{ph}" class="hit" data-tip="{esc(t)}"/>')
     if ylab:
         out.append(f'<text x="{L - 5}" y="9" class="yl">{esc(ylab)}</text>'
                    + (f'<text x="{W - R + 5}" y="9" class="yl" style="text-anchor:start">{esc(ylab)}</text>' if right_axis else ""))
@@ -348,18 +358,21 @@ hi2 = math.ceil(max(wk + wk_t) + 0.3)
 lo2 = min(-1, math.floor(min(wk + wk_t) - 0.2))
 fig_enso = chart(380, 190, lo2, hi2, list(range(lo2, hi2 + 1)), x_dates([r["date"] for r in relw], every_months=3, fmt="%b %y"),
                  [("line", wk_t, {"stroke": INK2, "w": 1.2, "dash": "3 3"}), ("line", wk, {"stroke": RDBU[4], "w": 2})],
-                 band=0.8, label="Weekly relative and traditional Niño 3.4, last 52 weeks", ylab="°C")
+                 band=0.8, label="Weekly relative and traditional Niño 3.4, last 52 weeks", ylab="°C",
+                 tips=[f"Week ending {nice_date(r['date'])}: relative {fmt_signed(r['rnino34'])} °C, traditional {fmt_signed(r['nino34'])} °C" for r in relw])
 # Fig. 3: weekly DMI
 dv = [r["dmi"] for r in dmi_w]
 lim3 = max(1.0, math.ceil(max(abs(v) for v in dv) * 2 + 0.5) / 2)
 fig_dmi = chart(380, 190, -lim3, lim3, [k / 2 for k in range(int(-lim3 * 2), int(lim3 * 2) + 1)],
                 x_dates([r["date"] for r in dmi_w], every_months=3, fmt="%b %y"),
-                [("line", dv, {"stroke": INK, "w": 1.8})], band=0.4, label="Weekly Dipole Mode Index, last 52 weeks", ylab="°C")
+                [("line", dv, {"stroke": INK, "w": 1.8})], band=0.4, label="Weekly Dipole Mode Index, last 52 weeks", ylab="°C",
+                tips=[f"Week ending {nice_date(r['date'])}: DMI {fmt_signed(r['dmi'])} °C" for r in dmi_w])
 # Fig. 5: RONI since 1950
 rr = [r["roni"] for r in roni]
 fig_roni = chart(780, 200, -2.5, 3, [-2, -1, 0, 1, 2, 3],
                  [(i / (len(roni) - 1), str(r["year"])) for i, r in enumerate(roni) if r["season"] == "DJF" and r["year"] % 10 == 0],
-                 [("area", rr, {})], band=0.5, label="Relative Oceanic Niño Index since 1950", ylab="°C", right_axis=True)
+                 [("area", rr, {})], band=0.5, label="Relative Oceanic Niño Index since 1950", ylab="°C", right_axis=True,
+                 tips=[f"{r['season']} {r['year']}: RONI {fmt_signed(r['roni'])} °C" for r in roni])
 
 
 # ENSO outlook: the RONI record for the last 18 seasons, then CPC's official strength probabilities.
@@ -402,6 +415,8 @@ def enso_outlook_chart():
     d = " ".join(("M" if i == 0 else "L") + f"{X(i):.1f} {Y(v):.1f}" for i, v in enumerate(hv))
     o.append(f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="2"/>')
     o.append(f'<circle cx="{X(len(hv) - 1):.1f}" cy="{Y(hv[-1]):.1f}" r="3" fill="{INK}"/>')
+    for i, r in enumerate(hist):
+        o.append(f'<rect x="{L + i * hw:.1f}" y="{T}" width="{hw:.1f}" height="{ph}" class="hit" data-tip="{esc(r["season"])} {r["year"]}: RONI {fmt_signed(r["roni"])} °C (observed)"/>')
     o.append(f'<line x1="{x0:.1f}" x2="{x0:.1f}" y1="{T}" y2="{T + ph}" stroke="{INK}" stroke-width="1"/>')
     o.append(f'<text x="{x0 + 4:.1f}" y="{T - 8}" class="xt" style="font-weight:600">NOAA CPC outlook, issued {esc(st["issued"] or "")}</text>')
     o.append(f'<text x="{x0 - 4:.1f}" y="{T - 8}" class="xt" text-anchor="end">Observed RONI</text>')
@@ -453,9 +468,13 @@ def vortex_chart():
         o.append('<path d="' + "M" + " L".join(f"{X(i):.1f} {Y(u):.1f}" for i, u in pts) + f'" fill="none" stroke="{COOL_T}" stroke-width="1.6" stroke-dasharray="4 3"/>')
     jul = next((i for i, r in enumerate(rows) if r["date"][5:] == "07-01"), n // 2)
     o.append(f'<text x="{X(jul):.1f}" y="{Y(0) - 5:.1f}" class="xt">westerly above 0, easterly below</text>')
+    for i, r in enumerate(rows):
+        t = (f"{nice_date(r['date'])}: " + (f"{fmt_signed(r['u'], 1)} m/s" + (" (forecast)" if r["fcst"] else "") if r["u"] is not None else "no data")
+             + f"; mean {fmt_signed(r['mean'], 1)}, 10th–90th percentile {fmt_signed(r['p10'], 1)} to {fmt_signed(r['p90'], 1)} m/s")
+        o.append(f'<rect x="{X(i) - (W - L - Rm) / n / 2:.2f}" y="{T}" width="{(W - L - Rm) / n:.2f}" height="{H - T - B}" class="hit" data-tip="{esc(t)}"/>')
     o.append(f'<text x="{L - 5}" y="9" class="yl">m/s</text></svg>')
     last = rows[obs[-1][0]] if obs else None
-    txt = (f"Latest analysis {nice_date(last['date'])}: {last['u']:+.1f} m/s against a {dt.date.fromisoformat(last['date']):%-d %B} mean of {last['mean']:+.1f} m/s"
+    txt = (f"Latest analysis {nice_date(last['date'])}: {fmt_signed(last['u'], 1)} m/s against a {dt.date.fromisoformat(last['date']):%-d %B} mean of {fmt_signed(last['mean'], 1)} m/s"
            + (" (easterly: the vortex has broken down for the season)" if last["u"] < 0 else "") + "." if last else "")
     return "".join(o), txt
 
@@ -475,14 +494,16 @@ peak_list = "; ".join(f"{p['event']} {fmt_signed(p['peak_roni'])}" + " (so far)"
 # Fig. 6: SAM, last 36 months
 s36 = sam[-36:]
 fig_sam = chart(380, 190, -3, 3, [-3, -2, -1, 0, 1, 2, 3], x_dates([r["date"] for r in s36], every_months=6, fmt="%b %y"),
-                [("bars", [r["sam"] for r in s36], {})], label="Monthly Southern Annular Mode, last 36 months", ylab="std")
+                [("bars", [r["sam"] for r in s36], {})], label="Monthly Southern Annular Mode, last 36 months", ylab="std",
+                tips=[f"{month_name(r['date'])}: SAM {fmt_signed(r['sam'])}" for r in s36])
 # Fig. 7: IPO since 1950, monthly and 13-year mean
 ip = [r for r in ipo if r["date"] >= "1950-01"]
 fig_ipo = chart(780, 200, -2, 2, [-2, -1, 0, 1, 2],
                 [(i / (len(ip) - 1), r["date"][:4]) for i, r in enumerate(ip) if r["date"][5:7] == "01" and int(r["date"][:4]) % 10 == 0],
                 [("line", [r["tpi"] for r in ip], {"stroke": "#B9BEC4", "w": 0.7}),
                  ("line", [r["tpi_13yr"] for r in ip], {"stroke": INK, "w": 2})],
-                label="IPO tripole index since 1950, monthly and 13-year mean", ylab="°C", right_axis=True)
+                label="IPO tripole index since 1950, monthly and 13-year mean", ylab="°C", right_axis=True,
+                tips=[f"{month_name(r['date'])}: TPI {fmt_signed(r['tpi'])} °C" + (f", 13-year mean {fmt_signed(r['tpi_13yr'])} °C" if r['tpi_13yr'] is not None else "") for r in ip])
 
 # Fig. 8: SST anomalies around Australia, latest month, as labelled horizontal bars
 sea_rows = [r for r in by_driver["Seas"]]
@@ -498,7 +519,8 @@ for k, r in enumerate(sea_rows):
     w = r["value"] / lim8 * half
     name = r["index"].replace(" SST", "").replace(" (20°S–20°N)", "")
     bars8.append(f'<text x="0" y="{yy + 12}" class="bl">{esc(name)}</text>'
-                 f'<rect x="{min(cx, cx + w):.1f}" y="{yy}" width="{abs(w):.1f}" height="16" fill="{RDBU[4] if r["value"] > 0 else RDBU[0]}"/>'
+                 f'<rect x="0" y="{yy - 6}" width="380" height="28" class="hit" data-tip="{esc(r["index"])}, {esc(month_name(r["as_of"]))}: {fmt_signed(r["value"])} °C"/>'
+                 f'<rect x="{min(cx, cx + w):.1f}" y="{yy}" width="{abs(w):.1f}" height="16" fill="{RDBU[4] if r["value"] > 0 else RDBU[0]}" pointer-events="none"/>'
                  f'<text x="{cx + w + (4 if w >= 0 else -4):.1f}" y="{yy + 12}" text-anchor="{"start" if w >= 0 else "end"}" class="bv">{fmt_signed(r["value"])}</text>')
 bars8.append("</svg>")
 fig_sst = "".join(bars8)
@@ -521,6 +543,8 @@ fig_mjo = (f'<svg viewBox="{-Rr - .55} {-Rr - .55} {2 * Rr + 1.1} {2 * Rr + 1.1}
            + "".join(segs)
            + f'<circle cx="{track[0][0]:.3f}" cy="{track[0][1]:.3f}" r=".09" fill="#fff" stroke="{INK2}" stroke-width=".03"/>'
            + f'<circle cx="{track[-1][0]:.3f}" cy="{track[-1][1]:.3f}" r=".15" fill="{RDBU[4]}"/>'
+           + "".join(f'<circle cx="{a:.3f}" cy="{b:.3f}" r=".16" class="hit" data-tip="{esc(nice_date(r["date"]))}: phase {r["phase"]}, amplitude {r["amp"]:.2f}"/>'
+                     for (a, b), r in zip(track, mjo[-40:]))
            + "".join(f'<text x="{x * Rr:.2f}" y="{y * Rr:.2f}" font-size="{Rr * .1:.2f}" fill="{INK2}" text-anchor="middle">{p}</text>' for p, x, y in phase_pos)
            + f'<text x="0" y="{Rr + .38:.2f}" font-size="{Rr * .085:.2f}" fill="{INK2}" text-anchor="middle">Indian Ocean</text>'
            + f'<text x="0" y="{-Rr - .18:.2f}" font-size="{Rr * .085:.2f}" fill="{INK2}" text-anchor="middle">Western Pacific</text>'
@@ -621,6 +645,40 @@ def hist_sentence(region, season, other, label):
     return f"{label.capitalize()} with {combo} averaged {abs(r['anom_pct']):.0f}% {word} normal across {r['n']} years."
 
 
+PAPERS = {   # every paper cited in the text; DOIs checked against Crossref
+    "risbey": ("Risbey et al. 2009", "https://doi.org/10.1175/2009MWR2861.1"),
+    "ummenhofer": ("Ummenhofer et al. 2009", "https://doi.org/10.1029/2008GL036801"),
+    "cai": ("Cai et al. 2011", "https://doi.org/10.1175/2011JCLI4129.1"),
+    "hendon": ("Hendon et al. 2007", "https://doi.org/10.1175/JCLI4134.1"),
+    "lheureux": ("L'Heureux and Thompson 2006", "https://doi.org/10.1175/JCLI3617.1"),
+    "wheeler": ("Wheeler et al. 2009", "https://doi.org/10.1175/2008JCLI2595.1"),
+    "lim19": ("Lim et al. 2019", "https://doi.org/10.1038/s41561-019-0456-x"),
+    "lim25": ("Lim et al. 2025", "https://doi.org/10.1029/2025JD045089"),
+    "solomon": ("Solomon 1999", "https://doi.org/10.1029/1999RG900008"),
+    "polvani": ("Polvani and Waugh 2004", "https://doi.org/10.1175/1520-0442(2004)017%3C3548:UWAFAA%3E2.0.CO;2"),
+    "power": ("Power et al. 1999", "https://doi.org/10.1007/s003820050284"),
+}
+
+
+def cite(k):
+    return f'<a href="{PAPERS[k][1]}">{PAPERS[k][0]}</a>'
+
+
+SEASON_WORD = {"SON": "springs", "DJF": "summers", "JJA": "winters", "MAM": "autumns"}
+REGION_WORD = {"Australia": "Australia as a whole", "Northern Australia": "northern Australia", "Southern Australia": "southern Australia",
+               "Southeastern Australia": "south-eastern Australia", "Southwestern Australia": "south-western Australia", "Tasmania": "Tasmania"}
+
+
+def ev(region, season, pair, a, b, what):
+    """One evidence sentence from the Bureau's AGCD composites (1950-2024), with its sample size."""
+    r = comp.get(f"{region}|{season}|{pair}|{a}|{b}")
+    if not r or not r["n"] or r["anom_pct"] is None:
+        return ""
+    word = "below" if r["anom_pct"] < 0 else "above"
+    return (f"{what[0].upper() + what[1:]} {SEASON_WORD[season]} averaged {abs(r['anom_pct']):.0f}% {word} normal in {REGION_WORD[region]} "
+            f"({r['n']} years; {r['above_median_pct']:.0f}% of them above the median). ")
+
+
 IOD_C = ["Positive IOD", "Neutral", "Negative IOD"]
 SAM_C = ["Positive SAM", "Neutral", "Negative SAM"]
 
@@ -702,6 +760,8 @@ svg.ch .gl{stroke:var(--grid);stroke-width:1}
 svg.ch .zero{stroke:#8E959D;stroke-width:1}
 svg.ch .tk{stroke:#8E959D}
 svg.ch .band{fill:#EEF0F2}
+svg.ch .hit{fill:transparent}
+svg.ch .hit:hover{fill:rgba(20,23,26,.07)}
 svg.ch .yt{font-size:10px;fill:var(--ink2);text-anchor:end}
 svg.ch .xt{font-size:10px;fill:var(--ink2)}
 svg.ch .yl{font-size:10px;fill:var(--ink2);text-anchor:end}
@@ -881,7 +941,7 @@ page = f"""<!doctype html>
 </section>
 
 <section id="enso">
-<div class="sh"><h2>ENSO</h2><p>El Niño usually means a drier winter and spring in eastern Australia, warmer days and higher fire danger in the south-east. Its summer effect on rainfall is weaker and less consistent.</p></div>
+<div class="sh"><h2>ENSO</h2><p>{ev("Southeastern Australia", "SON", "IOD", "El Niño", "Any", "El Niño")}{ev("Australia", "SON", "IOD", "El Niño", "Any", "El Niño")}{ev("Australia", "DJF", "SAM", "El Niño", "Any", "El Niño")}Bureau of Meteorology AGCD rainfall, 1950–2024, classified by RONI. {cite("risbey")} map how each driver's influence varies by season and region.</p></div>
 <div class="figs">
 <figure class="w2"><h3>How El Niño works</h3><div class="scrollx">{schematics.enso(classes['ENSO'])}</div><figcaption><b>{F()}</b> Schematic of the equatorial Pacific. Normally strong trade winds pile warm water in the west, where air rises; in El Niño the trades weaken, warm water spreads east, rising air follows it, and air sinks over Australia. The thermocline is the boundary between warm surface water and cold water below. <span class="src">Diagram drawn for this page, after <a href="https://www.bom.gov.au/climate/enso/">the Bureau of Meteorology's ENSO explainer</a>.</span></figcaption></figure>
 <figure><h3>Relative Niño 3.4, weekly</h3>{fig_enso}<figcaption><b>{F()}</b> Relative Niño 3.4 (red) and the traditional index (dashed), last 52 weeks, from NOAA OISST v2.1. Band: BoM's ±0.8 °C. The gap between the lines is the tropics-wide warming the relative index removes. {SRC_("oisst", "rn34", note=": weekly index computed here, checked against CPC's monthly relative index")}</figcaption></figure>
@@ -892,7 +952,7 @@ page = f"""<!doctype html>
 </section>
 
 <section id="iod">
-<div class="sh"><h2>Indian Ocean Dipole</h2><p>A positive IOD usually means less winter–spring rain across southern and central Australia. Events normally end as the monsoon arrives in December.</p></div>
+<div class="sh"><h2>Indian Ocean Dipole</h2><p>{ev("Southern Australia", "SON", "IOD", "Any", "Positive IOD", "positive-IOD")}{ev("Southeastern Australia", "SON", "IOD", "Any", "Positive IOD", "positive-IOD")}Bureau of Meteorology AGCD rainfall, 1950–2024. {cite("ummenhofer")} link south-eastern Australia's worst droughts to an absence of negative IOD events; {cite("cai")} trace how ENSO and the IOD reach Australian rainfall.</p></div>
 <div class="figs">
 <figure class="w2"><h3>How the IOD works</h3><div class="scrollx">{schematics.iod(classes['IOD'])}</div><figcaption><b>{F()}</b> Schematic of the equatorial Indian Ocean. In a positive IOD, cooler water off Sumatra and Java and warmer water in the west shift rising air westward, so less moisture reaches Australia; a negative IOD reverses this. <span class="src">Diagram drawn for this page, after <a href="https://doi.org/10.1038/43854">Saji et al. 1999</a>.</span></figcaption></figure>
 <figure><h3>Dipole Mode Index, weekly</h3>{fig_dmi}<figcaption><b>{F()}</b> DMI, last 52 weeks, OISST v2.1. Band: BoM's ±0.4 °C. {esc(dmiw['note'])}. {SRC_("oisst", note=": index computed here")}</figcaption></figure>
@@ -900,25 +960,25 @@ page = f"""<!doctype html>
 </section>
 
 <section id="south">
-<div class="sh"><h2>Southern Ocean and the seas around Australia</h2><p>{esc(samr['note'])}. In spring–summer positive SAM brings more rain to the southern part of the mainland east coast and less to western Tasmania; in winter it means less rain in the far south-west and south-east.</p></div>
+<div class="sh"><h2>Southern Ocean and the seas around Australia</h2><p>{esc(samr['note'])}. {cite("hendon")} found positive SAM brings more spring–summer rain to the southern part of the mainland east coast and less to western Tasmania, and less winter rain to the far south-west and south-east. {ev("Southeastern Australia", "DJF", "SAM", "Any", "Positive SAM", "positive-SAM")}{ev("Tasmania", "DJF", "SAM", "Any", "Positive SAM", "positive-SAM")}(Bureau AGCD rainfall, 1979–2024.)</p></div>
 <div class="figs">
 <figure class="w2"><h3>How SAM works</h3><div class="scrollx">{schematics.sam(classes['SAM'])}</div><figcaption><b>{F()}</b> Looking down on Antarctica: the belt of westerly winds (shaded ring, arrows) contracts toward Antarctica in positive SAM and expands toward Australia in negative SAM, bringing fronts and cold outbreaks further north. <span class="src">Diagram drawn for this page, after <a href="https://doi.org/10.1175/JCLI4134.1">Hendon et al. 2007</a>.</span></figcaption></figure>
-<figure><h3>Southern Annular Mode, monthly</h3>{fig_sam}<figcaption><b>{F()}</b> NOAA CPC AAO index, last 36 months. El Niño tends to favour negative SAM in spring–summer; a strong late stratospheric vortex favours positive SAM (see Stratosphere). {SRC_("aao")}</figcaption></figure>
-<figure><h3>Seas around Australia</h3>{fig_sst}<figcaption><b>{F()}</b> Sea surface temperature anomalies for {month_name(by_driver['Seas'][0]['as_of'])}, °C against 1991–2020, ERSSTv6 box means (boxes on Fig. 1). Warm seas add moisture and raise the odds of heavy rain and marine heatwaves. {SRC_("ersst", note=": box means computed here")}</figcaption></figure>
+<figure><h3>Southern Annular Mode, monthly</h3>{fig_sam}<figcaption><b>{F()}</b> NOAA CPC AAO index, last 36 months. ENSO and SAM are linked: El Niño tends to coincide with negative SAM in spring–summer ({cite("lheureux")}), and the spring stratospheric vortex also feeds down to SAM ({cite("lim19")}; see Stratosphere). {SRC_("aao")}</figcaption></figure>
+<figure><h3>Seas around Australia</h3>{fig_sst}<figcaption><b>{F()}</b> Sea surface temperature anomalies for {month_name(by_driver['Seas'][0]['as_of'])}, °C against 1991–2020, ERSSTv6 box means (boxes on Fig. 1). {SRC_("ersst", note=": box means computed here")}</figcaption></figure>
 </div>
 </section>
 
 <section id="tropics">
 <div class="sh"><h2>MJO and tropical rainfall</h2><p>The MJO modulates tropical rain week to week; the monthly rainfall map shows where El Niño has shifted the rain over the Maritime Continent and western Pacific.</p></div>
 <div class="figs">
-<figure class="w2"><h3>Where the MJO is</h3><div class="scrollx">{schematics.mjo(mjo[-1]['phase'], mjo[-1]['amp'])}</div><figcaption><b>{F()}</b> Schematic: the MJO is a pulse of cloud and rain that moves east along the equator over 30–60 days. Phases 5–6 (over and north of Australia) raise the chance of above-median weekly rain across northern Australia in summer; phases 8, 1 and 2 lower it. <span class="src">Diagram drawn for this page, after <a href="https://doi.org/10.1175/2008JCLI2595.1">Wheeler et al. 2009</a>.</span></figcaption></figure>
+<figure class="w2"><h3>Where the MJO is</h3><div class="scrollx">{schematics.mjo(mjo[-1]['phase'], mjo[-1]['amp'])}</div><figcaption><b>{F()}</b> Schematic: the MJO is a pulse of cloud and rain that moves east along the equator over 30–60 days. In summer, phases 5–6 raise the chance of above-median weekly rain across northern Australia, and phases 8, 1 and 2 lower it ({cite("wheeler")}). <span class="src">Diagram drawn for this page, after <a href="https://doi.org/10.1175/2008JCLI2595.1">Wheeler et al. 2009</a>.</span></figcaption></figure>
 <figure><h3>MJO, last 40 days</h3>{fig_mjo}<figcaption><b>{F()}</b> NOAA ROMI phase space; the track darkens toward {nice_date(mjo[-1]['date'])} (red dot), open circle = 40 days earlier. Inside the circle = weak. Now phase {mjo[-1]['phase']}, amplitude {mjo[-1]['amp']:.2f}. {SRC_("romi")}</figcaption></figure>
-<figure class="map w3">{img("maps/convergence.png", "Map of rainfall anomalies over the Maritime Continent and tropical western Pacific")}<figcaption><b>{F()}</b> Rainfall anomaly for {esc(mlab(conv_m.get('month')))}, mm/day against the 1991–2020 mean for the month (2.5° grid). El Niño moves rain east and north-east, away from Indonesia and northern Australia, toward the central Pacific. {SRC_("gpcp")}</figcaption></figure>
+<figure class="map w3">{img("maps/convergence.png", "Map of rainfall anomalies over the Maritime Continent and tropical western Pacific")}<figcaption><b>{F()}</b> Rainfall anomaly for {esc(mlab(conv_m.get('month')))}, mm/day against the 1991–2020 mean for the month (2.5° grid). {SRC_("gpcp")}</figcaption></figure>
 </div>
 </section>
 
 <section id="strat">
-<div class="sh"><h2>Stratosphere: polar vortex and ozone hole</h2><p>The Antarctic polar vortex is a ring of strong westerly winds 10–50 km up that forms each winter and breaks down in late spring. When it breaks down late, SAM tends to stay positive into summer; an early or weak vortex tips SAM negative and raises the odds of hot, dry spring weather in eastern Australia. The ozone hole forms inside the cold vortex each spring.</p></div>
+<div class="sh"><h2>Stratosphere: polar vortex and ozone hole</h2><p>The Antarctic polar vortex is the belt of strong westerly winds in the winter stratosphere around Antarctica; it breaks down each spring (Fig. below). Weak spring vortices are followed by negative SAM and hot, dry extremes in eastern Australia in late spring and summer ({cite("lim19")}); in winter its surface effect is usually small ({cite("lim25")}). The ozone hole forms inside the cold spring vortex ({cite("solomon")}).</p></div>
 <div class="figs">
 <figure class="w3"><h3>How the vortex links to the surface</h3><div class="scrollx" style="max-width:52rem">{schematics.stratosphere()}</div><figcaption><b>{F()}</b> Schematic slice from the South Pole to the equator. Planetary waves rising from the troposphere (measured by the heat flux) slow and warm the vortex; its strength and break-up date then feed down to SAM over the following weeks (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>).</figcaption></figure>
 </div>
@@ -926,14 +986,14 @@ page = f"""<!doctype html>
 </div>
 <div class="two" style="margin-top:2.5rem;row-gap:2.5rem">
 <figure><h3>Polar vortex size</h3>{ext("vortex_area", "Chart of Southern Hemisphere polar vortex area this year against the historical range")}<figcaption><b>{F()}</b> Area of the vortex on the 450 K surface (about 18 km), this year (red) against the 1979-onward range ({ext_src("vortex_area")}, CFSv2 analysis). Above the shaded range late in spring = an unusually strong, long-lived vortex. {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
-<figure><h3>Wave forcing</h3>{ext("heat_flux", "Chart of eddy heat flux at 100 hPa, 45–75°S, this year against the mean and range")}<figcaption><b>{F()}</b> Eddy heat flux v′T′ at 100 hPa, 45–75°S, 10-day mean ({ext_src("heat_flux")}). More negative = more wave energy entering the stratosphere and weakening the vortex. {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
-<figure><h3>Polar stratospheric clouds</h3>{ext("psc_area", "Chart of the area cold enough for polar stratospheric clouds this year against the historical range")}<figcaption><b>{F()}</b> Area colder than −78 °C on the 450 K surface, where polar stratospheric clouds can form and drive ozone loss ({ext_src("psc_area")}). {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
+<figure><h3>Wave forcing</h3>{ext("heat_flux", "Chart of eddy heat flux at 100 hPa, 45–75°S, this year against the mean and range")}<figcaption><b>{F()}</b> Eddy heat flux v′T′ at 100 hPa, 45–75°S, 10-day mean ({ext_src("heat_flux")}). The 100 hPa heat flux measures planetary-wave activity entering the stratosphere ({cite("polvani")}); in the Southern Hemisphere, more negative values mean more wave forcing of the vortex. {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
+<figure><h3>Polar stratospheric clouds</h3>{ext("psc_area", "Chart of the area cold enough for polar stratospheric clouds this year against the historical range")}<figcaption><b>{F()}</b> Area colder than −78 °C on the 450 K surface, where polar stratospheric clouds can form; reactions on their surfaces drive polar ozone loss ({cite("solomon")}) ({ext_src("psc_area")}). {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
 <figure><h3>Ozone hole</h3>{ext("ozone_hole", "Chart of the Antarctic ozone hole area this year against the last ten years")}<figcaption><b>{F()}</b> Area with total ozone below 220 Dobson units, NOAA-20 OMPS ({ext_src("ozone_hole")}). Updated August to December. {SRC_("cpcstrat", note=": chart as published")}</figcaption></figure>
 </div>
 </section>
 
 <section id="decadal">
-<div class="sh"><h2>Interdecadal Pacific Oscillation</h2><p>{esc(by_driver['IPO'][0]['note'])}.</p></div>
+<div class="sh"><h2>Interdecadal Pacific Oscillation</h2><p>{esc(by_driver['IPO'][0]['note'])} ({cite("power")}).</p></div>
 <figure><div class="scrollx toend">{fig_ipo}</div><figcaption><b>{F()}</b> Tripole index from ERSSTv6 (grey: monthly; black: centred 13-year mean, which stops 6½ years before the present). {SRC_("ersst", "tpi", note=": tripole index computed here, checked against PSL's")}</figcaption></figure>
 </section>
 
@@ -947,7 +1007,7 @@ page = f"""<!doctype html>
 
 <section id="history">
 <div class="sh"><h2>What history says</h2><p>Seasonal rainfall 1950–2024 from the Bureau's AGCD (SAM from 1979), grouped by the state of two drivers. History, not a forecast: no two events play out the same.</p></div>
-<div class="hist-note"><p>ENSO states use NOAA's relative index (RONI ±0.8 °C). The outlined cell is this year's combination; n is the number of years, and † marks cells resting on fewer than five, drawn paler. Hover or tap a cell for its years.</p><p>Read the rows and columns together, not as separate effects. In spring ENSO and the IOD tend to occur together, and much of ENSO's effect on south-eastern Australia arrives through the Indian Ocean. Long-term drying in the south-west and south-east also sits inside these averages.</p></div>
+<div class="hist-note"><p>ENSO states use NOAA's relative index (RONI ±0.8 °C). The outlined cell is this year's combination; n is the number of years, and † marks cells resting on fewer than five, drawn paler. Hover or tap a cell for its years.</p><p>Read the rows and columns together, not as separate effects: in spring ENSO and the IOD tend to occur together, and part of ENSO's effect on south-eastern Australia reaches it through the Indian Ocean ({cite("cai")}). The averages also include any long-term trend over 1950–2024.</p></div>
 <div class="two">
 <figure><h3>South-eastern Australia, spring</h3><p class="ht-lead">{esc(hist_sentence('Southeastern Australia', 'SON', 'IOD', 'springs'))}</p>{hist_table('Southeastern Australia', 'SON', 'IOD', IOD_C)}<figcaption><b>{F()}</b> September–November rainfall, percent of the 1991–2020 mean, by ENSO and IOD state (Bureau of Meteorology AGCD, 1950–2024). {SRC_("agcd", "roni", "ersst", note=": rainfall from AGCD; ENSO from RONI; IOD from ERSSTv6")}</figcaption></figure>
 <figure><h3>Australia, summer</h3><p class="ht-lead">{esc(hist_sentence('Australia', 'DJF', 'SAM', 'summers'))}</p>{hist_table('Australia', 'DJF', 'SAM', SAM_C)}<figcaption><b>{F()}</b> December–February rainfall, percent of the 1991–2020 mean, by ENSO and SAM state (Bureau of Meteorology AGCD, 1979–2024). {SRC_("agcd", "roni", "aao", note=": rainfall from AGCD; ENSO from RONI; SAM from CPC")}</figcaption></figure>
