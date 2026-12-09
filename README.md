@@ -13,6 +13,10 @@ It is an independent summary built from public data, not a Bureau of Meteorology
 the states it shows are not official declarations: for those, see the
 [Bureau's Climate Driver Update](https://www.bom.gov.au/climate/enso/).
 
+The code, charts and text were prepared with the help of Claude Opus 5.5, an AI model by Anthropic,
+and reviewed by the author. They may contain mistakes: check key numbers against the linked sources
+before you rely on them.
+
 ## How it works
 
 ```
