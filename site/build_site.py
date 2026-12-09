@@ -655,7 +655,7 @@ for drv, rows in by_driver.items():
             f'<td class="st" style="color:{state_col}">{esc(r["state"])}</td>'
             f'<td class="num chg">{chg}</td>'
             + (f'<td class="nt" data-tip="{esc(r.get("note"))}">{esc(short_thr(r))} <span class="i">i</span></td>' if r.get("note")
-               else f'<td class="nt">{esc(short_thr(r))}</td>')
+               else f'<td class="nt">{"as above" if drv == "Seas" and k > 0 else esc(short_thr(r))}</td>')
             + f'<td class="sc">{row_src(r)}</td></tr>')
 stale_html = ("" if not STALE else
               '<p class="stalebox"><b>Some values are out of date.</b> These sources have not published a new value recently, '
@@ -763,7 +763,7 @@ NOW_TIP = {
 def hist_heat(season):
     """Rainfall response: rows are driver states, columns regions; each cell the mean % departure from the
     1991-2020 average, its number of seasons (n) and, on hover, the years and share above the median."""
-    h = ['<table class="ht hx"><thead><tr><th></th>' + "".join(f'<th scope="col">{esc(lab)}</th>' for _, lab in HX_REG) + "</tr></thead><tbody>"]
+    h = ['<div class="scrollx"><table class="ht hx"><thead><tr><th></th>' + "".join(f'<th scope="col">{esc(lab)}</th>' for _, lab in HX_REG) + "</tr></thead><tbody>"]
     for drv, st in HX_ROWS[season]:
         now = classes.get(drv) == st
         h.append(f'<tr class="{"now-row" if now else ""}"><th scope="row">{esc(st)}'
@@ -780,7 +780,7 @@ def hist_heat(season):
             h.append(f'<td style="background:{bg};color:{fg}" data-tip="{esc(tip)}"><b>{fmt_signed(v, 0) + "%" if v is not None else "—"}'
                      f'{"†" if small else ""}</b><small>n = {r["n"] if r else 0}</small></td>')
         h.append("</tr>")
-    h.append("</tbody></table>")
+    h.append("</tbody></table></div>")
     return "".join(h)
 
 
@@ -832,7 +832,7 @@ CSS = """
 @font-face{font-family:"Public Sans";src:url(fonts/public-sans-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{--mxlab:17rem;--ink:#14171A;--ink2:#50565E;--rule:#D5D8DC;--grid:#E7E9EC;--wash:#F4F5F6;--warm:#A3202D;--cool:#1C5494;--lab:13.5rem;--pad:clamp(1rem,3vw,2.5rem)}
 *{box-sizing:border-box}
-html{scroll-padding-top:3.5rem;scrollbar-color:#B9BEC4 transparent}
+html{scroll-padding-top:4.25rem;scrollbar-color:#B9BEC4 transparent}
 body{margin:0;background:#fff;color:var(--ink);font:400 14px/1.5 "Public Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 ::selection{background:#F4A582;color:var(--ink)}
 a{color:inherit;text-decoration:underline;text-decoration-color:#AEB3B9;text-underline-offset:.18em;text-decoration-thickness:1px}
@@ -853,10 +853,9 @@ p{margin:0}
 main{max-width:1320px;margin:0 auto;padding:0 var(--pad)}
 section{padding:4.5rem 0 4rem;border-top:2px solid var(--ink)}
 section:first-child{border-top:0;padding-top:2rem}
-#enso,#iod,#south,#tropics,#strat,#background,#methods{content-visibility:auto;contain-intrinsic-size:auto 1200px}
 .sh{display:grid;grid-template-columns:1fr;gap:.5rem;margin-bottom:1.75rem}
 .sh h2{font-size:1.625rem;line-height:1.2;letter-spacing:-.01em}
-.num{display:inline-block;min-width:2.1em;font-variant-numeric:tabular-nums;color:var(--ink2);font-weight:500;letter-spacing:0}
+span.num{display:inline-block;min-width:2.1em;font-variant-numeric:tabular-nums;color:var(--ink2);font-weight:500;letter-spacing:0}
 .sh h2 .num{font-size:.875rem;vertical-align:.4em;min-width:2.2rem}
 .contents{margin-top:2.5rem;border-top:1px solid var(--rule);padding-top:1rem}
 .contents .c-h{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:.5rem}
@@ -905,10 +904,10 @@ h1{font-size:2rem;line-height:1.15;letter-spacing:-.02em;max-width:22ch;text-wra
 .ht.hx td{min-width:4.25rem}
 .ht.hx tbody th{position:sticky;left:0;z-index:1;background:#fff}
 .ht.hx tr.now-row th{font-weight:700}
-.nowtag{display:inline-block;margin-left:.375rem;padding:0 .3rem;font-size:.625rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--ink);vertical-align:.1em}
+.nowtag{display:inline-block;margin-left:.375rem;padding:0 .3rem;font-size:.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--ink);vertical-align:.1em}
 .mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 3rem;align-items:start}
 .mgrid details{border-top:1px solid var(--rule);padding:.25rem 0}
-.mgrid summary{cursor:pointer;font-weight:600;font-size:.9375rem;padding:.625rem 0;list-style-position:outside}
+.mgrid summary{cursor:pointer;font-weight:600;font-size:.9375rem;padding:.625rem 0;list-style-position:inside}
 .mgrid summary:hover{text-decoration:underline}
 .mgrid ul{margin:.25rem 0 1rem 1.1rem;padding:0;display:grid;gap:.5rem}
 .mgrid li{font-size:.8125rem;line-height:1.55;color:var(--ink2)}
@@ -973,12 +972,12 @@ figure{margin:0;min-width:0}
 .tw{width:100%;border-collapse:collapse;font-size:.8125rem}
 .tw th,.tw td{text-align:left;padding:.4375rem .75rem .4375rem 0;border-bottom:1px solid var(--grid);vertical-align:baseline}
 .tw thead th{font-weight:500;color:var(--ink2);font-size:.75rem;border-bottom:1px solid var(--ink)}
-.tw tbody th{font-weight:600;vertical-align:top;width:12rem}
+.tw tbody th{font-weight:600;vertical-align:top;width:9.5rem}
 .tw tr.gstart>*{border-top:1px solid var(--rule)}
 .tw .num{text-align:right;white-space:nowrap}
 .tw .num b{font-weight:600}
 .tw .u,.tw .d,.tw .per{color:var(--ink2);white-space:nowrap}
-.tw .nt{color:var(--ink2);max-width:46ch}
+.tw .nt{color:var(--ink2);white-space:nowrap}
 .tw .sc{color:var(--ink2);font-size:.75rem;min-width:13rem}
 .figs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3rem 3rem;margin-top:2.5rem}
 .figs>figure{grid-column:span 2}
@@ -1049,7 +1048,7 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
 .imx thead th:first-child{width:9.5rem}
 .imx tbody th{text-align:left;font-weight:600;font-size:.8125rem;padding:.625rem .5rem .625rem 0;vertical-align:baseline;border-bottom:1px solid var(--grid)}
 .imx td{vertical-align:baseline;padding:.625rem .4rem;border-bottom:1px solid var(--grid);color:var(--ink)}
-.imx td.nil{color:var(--rule);text-align:center}
+.imx td.nil{color:#8E959D;text-align:center}
 .imx td.mix{color:var(--ink2)}
 .imx td:not(.nil){padding-left:1.3rem;text-indent:-.9rem}
 .imx .g{display:inline-block;width:.9rem;text-indent:0;font-size:.625rem}
@@ -1057,6 +1056,7 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
 .imx sup{font-size:.625rem;line-height:0;vertical-align:baseline;position:relative;top:-.45em;margin-left:.15rem}.imx sup a{text-decoration:none}
 .imx .now{background:var(--wash)}.imx thead th.now{box-shadow:inset 0 3px 0 var(--ink)}
 .imx tbody th,.imx thead th:first-child{position:sticky;left:0;z-index:1;background:#fff}
+@media (max-width:40rem){.ht.hx{min-width:36rem}.ht.hx tbody th{position:sticky;left:0;z-index:1;background:#fff;width:6.5rem}}
 .imx thead .nowtag{display:table;margin:0 0 .3rem;margin-left:0}
 .imx tbody th{box-shadow:inset -1px 0 0 var(--grid)}
 @media (max-width:40rem){.imx{min-width:62rem}.imx thead th:first-child{width:6.5rem}.imx tbody th{font-size:.75rem}}
@@ -1102,7 +1102,7 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
   figure.wide img{min-width:46rem}
   .ref{grid-template-columns:1fr}.ref>div:first-child{grid-column:auto}
   .bar-in{height:auto;flex-wrap:wrap;gap:.125rem 1rem;padding-top:.5rem;padding-bottom:.5rem}
-  .bar nav{margin-left:0;width:100%;gap:1rem;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+  .bar nav{margin-left:0;width:100%;gap:1rem;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);padding-right:2rem}
   .figs .scrollx svg.ch{min-width:40rem}
   .scrollx svg.sch{min-width:34rem}
   .tw,.tw tbody,.tw tr{display:block}.tw thead{display:none}
@@ -1123,7 +1123,7 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
 # Tooltips: values on hover (mouse) or tap (touch), replacing the browser's own title tooltip,
 # which is slow on a mouse and never appears on a touch screen.
 TIP_JS = """
-(()=>{const b=document.querySelector('.totop');if(!b)return;const f=()=>{b.hidden=scrollY<900};addEventListener('scroll',f,{passive:true});f();})();
+(()=>{const b=document.querySelector('.totop');if(!b)return;const f=()=>{b.hidden=scrollY<900||scrollY+innerHeight>document.documentElement.scrollHeight-160};addEventListener('scroll',f,{passive:true});f();})();
 (()=>{const seg=document.querySelector('.seg');if(!seg)return;const pick=k=>{seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.season===k)));
  document.querySelectorAll('.hpanel').forEach(p=>p.hidden=p.dataset.season!==k);};
  seg.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(b.dataset.season);});pick(seg.querySelector('button').dataset.season);})();
@@ -1332,7 +1332,11 @@ _f = (f"<b>{esc(iod.replace('IOD', 'IOD'))}{'' if iod != 'Neutral' else ' IOD'}.
 if iod != "Neutral" and dt.date.fromisoformat(dmiw["as_of"]).month in (11, 12, 1, 2):
     _f += "; IOD events usually decay once the monsoon arrives"
 findings.append(_f + ".")
-findings.append(f"<b>SAM {esc(samr['state'].lower())}.</b> {fmt_signed(samr['value'])} in {month_name(samr['as_of'], '%B')} (threshold ±1).")
+_sam_line = f"<b>SAM {esc(samr['state'].lower())}.</b> {fmt_signed(samr['value'])} in {month_name(samr['as_of'], '%B')} (monthly threshold ±1)"
+_seas = classes["SAM"].replace(" SAM", "").lower()                     # the seasonal state the history tables use
+if _seas != samr["state"].lower():
+    _sam_line += f"; the last three months average {fmt_signed(_sam3)}, {_seas} against the ±0.5 seasonal threshold used in Background"
+findings.append(_sam_line + ".")
 _sn = _season_now()
 _hk = comp.get(f"Australia|{_sn}|{'IOD' if _sn in ('JJA', 'SON') else 'SAM'}|{classes['ENSO']}|Any")
 if classes["ENSO"] != "Neutral" and _hk and _hk["n"] >= 5:
@@ -1381,7 +1385,7 @@ def ss_scatter():
     """Each year's Oct-Nov vortex anomaly against the following Dec-Feb SAM, with the least-squares line
     and this year's vortex marked (its summer SAM is still to come)."""
     pts, now = SS["scatter"], SS["now"]
-    W, H, L, Rm, T, B = 560, 300, 44, 12, 24, 40
+    W, H, L, Rm, T, B = 560, 300, 58, 20, 24, 40
     xs = [r["vortex_anom"] for r in pts] + [now["vortex_anom"]]
     xlo, xhi = 10 * (min(xs) // 10), 10 * (max(xs) // 10 + 1)
     ylo, yhi = -2.0, 2.0
@@ -1395,9 +1399,10 @@ def ss_scatter():
     v = xlo
     while v <= xhi:
         o.append(f'<line x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{T}" y2="{H - B}" stroke="{GRID if v else "#8E959D"}"/>'
-                 f'<text x="{X(v):.1f}" y="{H - B + 16}" class="xt" style="text-anchor:middle">{v:+.0f}</text>'.replace("+0<", "0<"))
+                 + ("" if v == xlo else    # the left-most label would collide with the bottom y label
+                    f'<text x="{X(v):.1f}" y="{H - B + 16}" class="xt" style="text-anchor:middle">{v:+.0f}</text>'.replace("+0<", "0<")))
         v += step
-    o.append(f'<text x="{L - 6}" y="12" class="yl">Dec–Feb SAM</text>'
+    o.append(f'<text x="2" y="12" class="yl" style="text-anchor:start">Dec–Feb SAM</text>'
              f'<text x="{W - Rm}" y="{H - 4}" class="xt" style="text-anchor:end">Oct–Nov vortex wind, m/s from the {SS["clim_period"]} mean</text>')
     a, b = SS["fit"]
     o.append(f'<line x1="{X(xlo):.1f}" y1="{Y(a * xlo + b):.1f}" x2="{X(xhi):.1f}" y2="{Y(a * xhi + b):.1f}" stroke="{INK2}" stroke-width="1.2"/>')
@@ -1414,14 +1419,14 @@ def ss_scatter():
 def ss_persist():
     """Bars: SAM's correlation with the next month's SAM, by starting month."""
     rows, rc = SS["persistence"], SS["r_crit_persist"]
-    W, H, L, Rm, T, B = 1100, 190, 40, 10, 24, 26
+    W, H, L, Rm, T, B = 1100, 190, 40, 10, 34, 26
     pw, ph = W - L - Rm, H - T - B
     Y = lambda v: T + (0.6 - v) / 0.6 * ph
     o = [f'<svg class="ch" viewBox="0 0 {W} {H}" role="img" aria-label="Correlation of SAM with the following month, by starting month">']
     for t in (0, 0.2, 0.4, 0.6):
         o.append(f'<line x1="{L}" x2="{W - Rm}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="{GRID if t else "#8E959D"}"/>'
                  f'<text x="{L - 6}" y="{Y(t) + 4:.1f}" class="yt">{t:.1f}</text>')
-    o.append(f'<text x="{L - 6}" y="12" class="yl">r</text>'
+    o.append(f'<text x="2" y="10" class="yl" style="text-anchor:start">r</text>'
              f'<line x1="{L}" x2="{W - Rm}" y1="{Y(rc):.1f}" y2="{Y(rc):.1f}" stroke="{INK2}" stroke-dasharray="4 3"/>')
     sw = pw / 12
     mn = "JFMAMJJASOND"
@@ -1567,7 +1572,7 @@ page = f"""<!doctype html>
 
 <section id="now">
 <div class="hero"><div class="hero-text"><p class="kicker">Week to {esc(nice_date(n34["as_of"]))}</p><h1>{esc(head)}</h1>{findings_html}</div>{tiles_html}</div>
-<nav class="contents" aria-label="Contents"><h2 class="c-h">Contents</h2><ol><li><a href="#glance"><span class="num">01</span><b>At a glance</b><span>Every index's latest value and its last 36 months</span></a></li><li><a href="#enso"><span class="num">02</span><b>ENSO</b><span>Weekly index, model plumes, NOAA's outlook, record since 1950</span></a></li><li><a href="#iod"><span class="num">03</span><b>Indian Ocean Dipole</b><span>Weekly Dipole Mode Index</span></a></li><li><a href="#south"><span class="num">04</span><b>SAM and seas</b><span>Southern Annular Mode and the seas around Australia</span></a></li><li><a href="#tropics"><span class="num">05</span><b>MJO and tropics</b><span>MJO track and tropical rainfall</span></a></li><li><a href="#strat"><span class="num">06</span><b>Stratosphere</b><span>Polar vortex, wave forcing and the ozone hole</span></a></li><li><a href="#background"><span class="num">07</span><b>Background</b><span>Past seasons, what drives SAM, typical impacts, how drivers work</span></a><span class="c-sub"><a href="#history">Past seasons</a> · <a href="#samstrat">What keeps SAM going</a> · <a href="#impacts">Typical impacts</a> · <a href="#bg-enso">How the drivers work</a></span></li><li><a href="#methods"><span class="num">08</span><b>Methods</b><span>Data, definitions, thresholds and known gaps</span></a></li></ol></nav>
+<nav class="contents" aria-label="Contents"><h2 class="c-h">Contents</h2><ol><li><a href="#glance"><span class="num">01</span><b>At a glance</b><span>Every index's latest value and its last 36 months</span></a></li><li><a href="#enso"><span class="num">02</span><b>ENSO</b><span>Weekly index, model plumes, NOAA's outlook, record since 1950</span></a></li><li><a href="#iod"><span class="num">03</span><b>Indian Ocean Dipole</b><span>Weekly Dipole Mode Index</span></a></li><li><a href="#south"><span class="num">04</span><b>SAM and seas</b><span>Southern Annular Mode and the seas around Australia</span></a></li><li><a href="#tropics"><span class="num">05</span><b>MJO and tropics</b><span>MJO track and tropical rainfall</span></a></li><li><a href="#strat"><span class="num">06</span><b>Stratosphere</b><span>Polar vortex, wave forcing and the ozone hole</span></a></li><li><a href="#background"><span class="num">07</span><b>Background</b><span>Past seasons, typical impacts, how the drivers work, what keeps SAM going</span></a><span class="c-sub"><a href="#history">Past seasons</a> · <a href="#impacts">Typical impacts</a> · <a href="#bg-enso">How the drivers work</a> · <a href="#samstrat">What keeps SAM going</a></span></li><li><a href="#methods"><span class="num">08</span><b>Methods</b><span>Data, definitions, thresholds and known gaps</span></a></li></ol></nav>
 <p class="disclaimer">An independent summary built from public data each week. It is not a Bureau of Meteorology or NOAA product, and the states shown here are not official declarations: for those, see the <a href="https://www.bom.gov.au/climate/enso/">Bureau's Climate Driver Update</a>. The code, charts and text were prepared with the help of Claude Opus 5.5, an AI model by Anthropic, and reviewed by the author. It may contain mistakes: check key numbers against the linked sources before you rely on them.</p>
 {stale_html}
 <figure class="map wide"><div class="scrollx">{img("maps/drivers_map.png", "Map from the tropics to Antarctica showing sea surface temperature anomalies, with each climate driver labelled at the region it describes and its latest value", first=True)}</div>
@@ -1631,17 +1636,17 @@ page = f"""<!doctype html>
 </section>
 
 <section id="background">
-<div class="sh"><h2><span class="num">07</span>Background</h2><p>How each driver works, and how past seasons played out.</p></div>
+<div class="sh"><h2><span class="num">07</span>Background</h2><p>How past seasons played out, what each driver typically brings, how each works, and what keeps SAM going.</p></div>
 <div class="bg" id="history"><h3>How past seasons played out</h3><p class="hx-note">Rainfall as % departure from the 1991–2020 average (Bureau AGCD, 1950–2024; SAM from 1979). n = seasons; † = fewer than five, drawn paler. Hover a cell for its years. History, not a forecast. <a class="mlink" href="#m-history">Method</a></p>
 {hist_panels()}
 </div>
 
-{ss_block()}{impacts_block()}<div class="bg" id="bg-enso"><h3>ENSO</h3><p>El Niño weakens the trade winds and shifts tropical rain east, away from Australia; its influence varies by season and region ({cite("risbey")}).</p><figure><h3>How El Niño works</h3><div class="scrollx">{schematics.enso(classes['ENSO'])}</div><figcaption><b>{F()}</b> In El Niño the trades weaken, warm water and rising air shift east, and air sinks over Australia. <span class="src">Drawn for this page, after <a href="https://www.bom.gov.au/climate/enso/">the Bureau's explainer</a>.</span></figcaption></figure></div>
+{impacts_block()}<div class="bg" id="bg-enso"><h3>ENSO</h3><p>El Niño weakens the trade winds and shifts tropical rain east, away from Australia; its influence varies by season and region ({cite("risbey")}).</p><figure><h3>How El Niño works</h3><div class="scrollx">{schematics.enso(classes['ENSO'])}</div><figcaption><b>{F()}</b> In El Niño the trades weaken, warm water and rising air shift east, and air sinks over Australia. <span class="src">Drawn for this page, after <a href="https://www.bom.gov.au/climate/enso/">the Bureau's explainer</a>.</span></figcaption></figure></div>
 <div class="bg" id="bg-iod"><h3>Indian Ocean Dipole</h3><p>A positive IOD cools the eastern Indian Ocean and reduces winter–spring rain over southern Australia ({cite("risbey")}). South-eastern droughts have lacked negative IOD events ({cite("ummenhofer")}), and ENSO and the IOD interact ({cite("cai")}).</p><figure><h3>How the IOD works</h3><div class="scrollx">{schematics.iod(classes['IOD'])}</div><figcaption><b>{F()}</b> Positive IOD: cool water off Indonesia shifts rising air west, so less moisture reaches Australia. <span class="src">Drawn for this page, after <a href="https://doi.org/10.1038/43854">Saji et al. 1999</a>.</span></figcaption></figure></div>
 <div class="bg" id="bg-sam"><h3>Southern Annular Mode</h3><p>Positive SAM brings more summer rain to the southern mainland east coast and less to western Tasmania, and less winter rain to the far south-west and south-east ({cite("hendon")}). El Niño tends to coincide with negative SAM in summer ({cite("lheureux")}); the spring vortex also feeds down to SAM ({cite("lim19")}).</p><figure><h3>How SAM works</h3><div class="scrollx">{schematics.sam(classes['SAM'])}</div><figcaption><b>{F()}</b> Positive SAM holds the westerlies near Antarctica; negative SAM brings fronts north toward Australia. <span class="src">Drawn for this page, after <a href="https://doi.org/10.1175/JCLI4134.1">Hendon et al. 2007</a>.</span></figcaption></figure></div>
 <div class="bg" id="bg-mjo"><h3>Madden–Julian Oscillation</h3><p>An eastward-moving pulse of tropical cloud and rain that circles the globe in 30–60 days ({cite("wheeler")}).</p><figure><h3>Where the MJO is</h3><div class="scrollx">{schematics.mjo(mjo[-1]['phase'], mjo[-1]['amp'])}</div><figcaption><b>{F()}</b> In summer, phases 5–6 favour rain in northern Australia and phases 8, 1 and 2 suppress it ({cite("wheeler")}). <a class="mlink" href="#m-mjo">Method</a> <span class="src">Drawn for this page.</span></figcaption></figure></div>
 <div class="bg" id="bg-strat"><h3>Stratospheric polar vortex</h3><p>The westerly vortex around Antarctica breaks down each spring. Weak spring vortices are followed by negative SAM and hot, dry extremes in eastern Australia ({cite("lim19")}); in winter its surface effect is usually small ({cite("lim25")}). The ozone hole forms inside it ({cite("solomon")}).</p><figure><h3>How the vortex links to the surface</h3><div class="scrollx">{schematics.stratosphere()}</div><figcaption><b>{F()}</b> Waves rising from below weaken the vortex; its strength and break-up date feed down to SAM over weeks (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>).</figcaption></figure></div>
-</section>
+{ss_block()}</section>
 
 <section id="methods">
 <div class="sh"><h2><span class="num">08</span>Methods</h2><p>Everything behind the page, by topic. For Australian forecasts, use the <a href="https://www.bom.gov.au/climate/outlooks/">Bureau's</a>.</p></div>
