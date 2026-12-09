@@ -1045,18 +1045,21 @@ footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-t
 .scrollx{overflow-x:auto}
 .bg.im{display:block}
 .imx{border-collapse:collapse;width:100%;min-width:62rem;table-layout:fixed;font-size:.75rem;line-height:1.3;margin-top:.75rem}
-.imx thead th{font-weight:600;font-size:.75rem;text-align:left;vertical-align:bottom;padding:0 .4rem .4rem;border-bottom:2px solid var(--ink)}
+.imx thead th{font-weight:600;font-size:.75rem;text-align:left;vertical-align:bottom;padding:.625rem .4rem .45rem;border-bottom:2px solid var(--ink)}
 .imx thead th:first-child{width:9.5rem}
-.imx tbody th{text-align:left;font-weight:600;font-size:.8125rem;padding:.5rem .5rem .5rem 0;vertical-align:top;border-bottom:1px solid var(--grid)}
-.imx td{vertical-align:top;padding:.5rem .4rem;border-bottom:1px solid var(--grid);color:var(--ink)}
+.imx tbody th{text-align:left;font-weight:600;font-size:.8125rem;padding:.625rem .5rem .625rem 0;vertical-align:baseline;border-bottom:1px solid var(--grid)}
+.imx td{vertical-align:baseline;padding:.625rem .4rem;border-bottom:1px solid var(--grid);color:var(--ink)}
 .imx td.nil{color:var(--rule);text-align:center}
 .imx td.mix{color:var(--ink2)}
-.imx .g{display:block;font-size:.6875rem;margin-bottom:.125rem}
+.imx td:not(.nil){padding-left:1.3rem;text-indent:-.9rem}
+.imx .g{display:inline-block;width:.9rem;text-indent:0;font-size:.625rem}
 .imx td.up .g{color:var(--warm)}.imx td.down .g{color:var(--cool)}.imx td.mix .g{color:var(--ink2)}
-.imx sup{font-size:.625rem;margin-left:.15rem}.imx sup a{text-decoration:none}
+.imx sup{font-size:.625rem;line-height:0;vertical-align:baseline;position:relative;top:-.45em;margin-left:.15rem}.imx sup a{text-decoration:none}
 .imx .now{background:var(--wash)}.imx thead th.now{box-shadow:inset 0 3px 0 var(--ink)}
 .imx tbody th,.imx thead th:first-child{position:sticky;left:0;z-index:1;background:#fff}
-@media (max-width:40rem){.imx{min-width:56rem}.imx thead th:first-child{width:6.5rem}.imx tbody th{font-size:.75rem}}
+.imx thead .nowtag{display:table;margin:0 0 .3rem;margin-left:0}
+.imx tbody th{box-shadow:inset -1px 0 0 var(--grid)}
+@media (max-width:40rem){.imx{min-width:62rem}.imx thead th:first-child{width:6.5rem}.imx tbody th{font-size:.75rem}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .irefs{margin-top:1rem;font-size:.8125rem}.irefs summary{cursor:pointer;font-weight:600}
 .irefs ol{columns:2 22rem;column-gap:2.5rem;margin:.75rem 0 0;padding-left:1.5rem}.irefs li{break-inside:avoid;margin-bottom:.375rem}
@@ -1451,7 +1454,7 @@ def impacts_block():
     for k, lab in IM.COLS:
         tag = (f' <span class="nowtag" data-tip="{esc(tip_now.get(k, "Today\'s state, from the table at the top"))}">now</span>'
                if now[k] else "")
-        h.append(f'<th scope="col" class="{"now" if now[k] else ""}">{esc(lab)}{tag}</th>')
+        h.append(f'<th scope="col" class="{"now" if now[k] else ""}">{tag}{esc(lab)}</th>')
     h.append("</tr></thead><tbody>")
     for row, cells in IM.ROWS:
         h.append(f'<tr><th scope="row">{esc(row)}</th>')
