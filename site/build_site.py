@@ -359,7 +359,7 @@ def enso_outlook_chart():
             y0, y1 = Y(min(b, yhi)), Y(max(a, ylo))
             col = RDBU[4] if a >= 0.5 else RDBU[0] if b <= -0.5 else "#8E959D"
             o.append(f'<rect x="{x0 + j * cw + 1:.1f}" y="{y0:.1f}" width="{cw - 2:.1f}" height="{y1 - y0:.1f}" fill="{col}" '
-                     f'fill-opacity="{0.08 + 0.92 * pr / 100:.2f}" data-tip="{esc(r["season"])} 2026–27: {pr}% chance RONI {esc(st["categories"][bounds.index((a, b))])} °C"/>')
+                     f'fill-opacity="{0.08 + 0.92 * pr / 100:.2f}" data-tip="{esc(r["season"])} (outlook issued {esc(st["issued"] or "")}): {pr}% chance RONI {esc(st["categories"][bounds.index((a, b))])} °C"/>')
             if pr >= 15:
                 o.append(f'<text x="{x0 + (j + .5) * cw:.1f}" y="{(y0 + y1) / 2 + 3.5:.1f}" text-anchor="middle" class="pv" '
                          f'fill="{"#fff" if pr >= 55 else INK}">{pr}</text>')
