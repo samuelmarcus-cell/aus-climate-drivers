@@ -147,7 +147,6 @@ SRC = {
     "cpcstr": ("NOAA CPC strength probabilities", f"{CPC}/products/analysis_monitoring/enso/roni/strengths/"),
     "bomenso": ("Bureau of Meteorology", "https://www.bom.gov.au/climate/enso/"),
     "cpcmjo": ("NOAA CPC MJO monitoring", f"{CPC}/products/precip/CWlink/MJO/mjo.shtml"),
-    "bommaps": ("Bureau of Meteorology climate maps (© Commonwealth of Australia, CC BY 4.0)", "https://www.bom.gov.au/climate/maps/"),
 }
 
 
@@ -1162,12 +1161,14 @@ def F():
 
 
 def png_size(rel):
-    """Width and height of a PNG in the data folder (for layout without jumps), or None if missing."""
+    """Width and height of a PNG or GIF in the data folder (for layout without jumps), or None if missing."""
     path = os.path.join(DATA, rel)
     if not os.path.exists(path):
         return None
     with open(path, "rb") as f:
         head = f.read(24)
+    if head[:4] == b"GIF8":                                  # GIF: width and height, little-endian, at bytes 6-9
+        return int.from_bytes(head[6:8], "little"), int.from_bytes(head[8:10], "little")
     if head[:8] != b"\x89PNG\r\n\x1a\n":
         return (800, 500)
     return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
@@ -1574,7 +1575,7 @@ page = f"""<!doctype html>
 
 <section id="now">
 <div class="hero"><div class="hero-text"><p class="kicker">Week to {esc(nice_date(n34["as_of"]))}</p><h1>{esc(head)}</h1>{findings_html}</div>{tiles_html}</div>
-<nav class="contents" aria-label="Contents"><h2 class="c-h">Contents</h2><ol><li><a href="#glance"><span class="num">01</span><b>At a glance</b><span>Every index's latest value, its last 36 months, and the last three months in Australia</span></a></li><li><a href="#enso"><span class="num">02</span><b>ENSO</b><span>Weekly index, model plumes, NOAA's outlook, record since 1950</span></a></li><li><a href="#iod"><span class="num">03</span><b>Indian Ocean Dipole</b><span>Weekly Dipole Mode Index</span></a></li><li><a href="#south"><span class="num">04</span><b>SAM and seas</b><span>Southern Annular Mode and the seas around Australia</span></a></li><li><a href="#tropics"><span class="num">05</span><b>MJO and tropics</b><span>MJO track, tropical rainfall and time–longitude charts</span></a></li><li><a href="#strat"><span class="num">06</span><b>Stratosphere</b><span>Polar vortex, wave forcing and the ozone hole</span></a></li><li><a href="#background"><span class="num">07</span><b>Background</b><span>Past seasons, typical impacts, how the drivers work, what keeps SAM going</span></a><span class="c-sub"><a href="#history">Past seasons</a> · <a href="#impacts">Typical impacts</a> · <a href="#bg-enso">How the drivers work</a> · <a href="#samstrat">What keeps SAM going</a></span></li><li><a href="#methods"><span class="num">08</span><b>Methods</b><span>Data, definitions, thresholds and known gaps</span></a></li></ol></nav>
+<nav class="contents" aria-label="Contents"><h2 class="c-h">Contents</h2><ol><li><a href="#glance"><span class="num">01</span><b>At a glance</b><span>Every index's latest value and its last 36 months</span></a></li><li><a href="#enso"><span class="num">02</span><b>ENSO</b><span>Weekly index, model plumes, NOAA's outlook, record since 1950</span></a></li><li><a href="#iod"><span class="num">03</span><b>Indian Ocean Dipole</b><span>Weekly Dipole Mode Index</span></a></li><li><a href="#south"><span class="num">04</span><b>SAM and seas</b><span>Southern Annular Mode and the seas around Australia</span></a></li><li><a href="#tropics"><span class="num">05</span><b>MJO and tropics</b><span>MJO track, tropical rainfall and time–longitude charts</span></a></li><li><a href="#strat"><span class="num">06</span><b>Stratosphere</b><span>Polar vortex, wave forcing and the ozone hole</span></a></li><li><a href="#background"><span class="num">07</span><b>Background</b><span>Past seasons, typical impacts, how the drivers work, what keeps SAM going</span></a><span class="c-sub"><a href="#history">Past seasons</a> · <a href="#impacts">Typical impacts</a> · <a href="#bg-enso">How the drivers work</a> · <a href="#samstrat">What keeps SAM going</a></span></li><li><a href="#methods"><span class="num">08</span><b>Methods</b><span>Data, definitions, thresholds and known gaps</span></a></li></ol></nav>
 <p class="disclaimer">An independent summary built from public data each week. It is not a Bureau of Meteorology or NOAA product, and the states shown here are not official declarations: for those, see the <a href="https://www.bom.gov.au/climate/enso/">Bureau's Climate Driver Update</a>. The code, charts and text were prepared with the help of Claude Opus 5.5, an AI model by Anthropic, and reviewed by the author. It may contain mistakes: check key numbers against the linked sources before you rely on them.</p>
 {stale_html}
 <figure class="map wide"><div class="scrollx">{img("maps/drivers_map.png", "Map from the tropics to Antarctica showing sea surface temperature anomalies, with each climate driver labelled at the region it describes and its latest value", first=True)}</div>
@@ -1582,16 +1583,12 @@ page = f"""<!doctype html>
 </section>
 
 <section id="glance">
-<div class="sh"><h2><span class="num">01</span>At a glance</h2><p>Latest value of every index, 36 months on one axis, and the Bureau's maps of the last three months. Hover or tap any chart for values.</p></div>
+<div class="sh"><h2><span class="num">01</span>At a glance</h2><p>Latest value of every index, then 36 months on one axis. Hover or tap any chart for values.</p></div>
 <div class="scrollx">{table_html}</div>
 <div style="margin-top:3rem"><figure>
 <div class="scrollx">{''.join(stack)}</div>
 <figcaption><b>{F()}</b> Monthly values to {last_lbl}: red positive, blue negative; dashed at the Bureau's thresholds. <a class="mlink" href="#m-indices">Method</a> {SRC_("rn34", "soi", "ersst", "aao", note=": SST indices computed here from ERSSTv6")}</figcaption>
 </figure></div>
-<div class="two" style="margin-top:2.5rem">
-<figure><h3>Rainfall, last three months</h3>{ext("bom_rain_dec3", "Bureau of Meteorology map of rainfall deciles across Australia for the last three months")}<figcaption><b>{F()}</b> Rainfall deciles against all years since 1900, as published by the Bureau. <a class="mlink" href="#m-sources">Method</a> {SRC_("bommaps", note=": map as published")}</figcaption></figure>
-<figure><h3>Maximum temperature, last three months</h3>{ext("bom_tmax_dec3", "Bureau of Meteorology map of mean maximum temperature deciles across Australia for the last three months")}<figcaption><b>{F()}</b> Mean maximum temperature deciles against all years since 1910, as published by the Bureau. <a class="mlink" href="#m-sources">Method</a> {SRC_("bommaps", note=": map as published")}</figcaption></figure>
-</div>
 </section>
 
 <section id="enso">
@@ -1718,7 +1715,7 @@ page = f"""<!doctype html>
 <li>Published support: vortex anomalies precede same-sign SAM anomalies lasting more than two months (<a href="https://doi.org/10.1175/JAS-3321.1">Thompson et al. 2005</a>); weak spring vortices are followed by negative SAM and hot, dry extremes in eastern Australia (<a href="https://doi.org/10.1038/s41561-019-0456-x">Lim et al. 2019</a>).</li>
 </ul></details>
 <details id="m-sources"><summary>Data, sources and outlooks</summary><ul>
-<li>The Bureau's three-month rainfall and maximum-temperature decile maps and NOAA CPC's MJO time–longitude charts are shown as published, fetched each week; the Bureau's are tried first from its anonymous FTP server and from its website only where its robots.txt allows.</li>
+<li>NOAA CPC's MJO time–longitude charts are shown as published, fetched each week.</li>
 <li>Maps are drawn each week from NOAA OISST v2.1 (7-day mean SST anomaly) and GPCP v2.3 (tropical rainfall, 2.5° grid), against 1991–2020.</li>
 <li>All data files behind this page: <a href="data/">data/</a>. Every file carries the code that made it. Code: <a href="https://github.com/samuelmarcus-cell/aus-climate-drivers">GitHub</a> (MIT); each data source keeps its own terms, listed in the README.</li>
 <li>Official outlooks: <a href="https://www.bom.gov.au/climate/enso/">Bureau of Meteorology climate driver update</a> and <a href="https://www.bom.gov.au/climate/outlooks/">long-range forecast</a> (ACCESS-S); <a href="https://www.ecmwf.int/node/37665">ECMWF SEAS5 Niño plumes</a>; <a href="https://www.metoffice.gov.uk/research/climate/seasonal-to-decadal/gpc-outlooks">Met Office long-range outlooks</a>; <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/">NOAA CPC ENSO discussion</a>; <a href="https://wmo.int/resources/publication-series/global-seasonal-climate-updates">WMO Global Seasonal Climate Update</a>.</li>
@@ -1727,13 +1724,13 @@ page = f"""<!doctype html>
 <li>The subtropical ridge and atmospheric blocking (the blocking index at 140°E, <a href="https://doi.org/10.1175/MWR-D-13-00040.1">Pook et al. 2013</a>) are not shown. Their source, NOAA's NCEP/NCAR Reanalysis 1, ended in March 2026 when NCEP replaced CDAS with CORe, and CORe is not yet on a server this pipeline can read.</li>
 <li>SAM is a monthly mean. SAM varies over days to weeks, so this week's value can differ (check the Bureau's daily index). CPC's index was computed from the CDAS reanalysis, which NOAA ended in March 2026, so values since then may come from a different analysis: see <a href="https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/aao/aao.shtml">CPC's page</a>.</li>
 <li>The Bureau's own weekly driver indices (relative Niño 3.4, DMI, daily SAM) and its ACCESS-S outlooks are not shown: bom.gov.au refuses automated requests, and the long-range forecast grids on the Bureau's public FTP server stopped updating in 2017. The one exception is the monthly Troup SOI, read from the Bureau's FTP server when available. The other values come from NOAA data and can differ from the Bureau's by a few tenths of a degree.</li>
-{"" if "bom_rain_dec3" in outl.get("images", {}) else '<li>The Bureau\'s maps of the last three months were not available at the last update. For current conditions see the Bureau\'s <a href="https://www.bom.gov.au/climate/maps/">maps of recent conditions</a>.</li>'}
+<li>The Bureau's current rainfall and temperature maps are not shown: its website's robots.txt does not allow automated downloads, and the maps on its anonymous FTP server are no longer updated (the national deficiency map there is from 2015). See the Bureau's <a href="https://www.bom.gov.au/climate/maps/">maps of recent conditions</a>.</li>
 <li>The history tables use the Bureau's AGCD, whose public copy on NCI ends in 2024, so recent seasons are not yet in them.</li>
 </ul></details>
 </div>
 </section>
 </main>
-<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, MJO and stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}; climate maps, © Commonwealth of Australia, CC BY 4.0); NASA (Ozone Watch); ECMWF (SEAS5 Niño plume, CC BY 4.0). Diagrams drawn for this page. Prepared with the help of Claude Opus 5.5 (Anthropic); it may contain mistakes. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a> · <a href="https://github.com/samuelmarcus-cell/aus-climate-drivers">Code</a></span></footer>
+<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, MJO and stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}); NASA (Ozone Watch); ECMWF (SEAS5 Niño plume, CC BY 4.0). Diagrams drawn for this page. Prepared with the help of Claude Opus 5.5 (Anthropic); it may contain mistakes. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a> · <a href="https://github.com/samuelmarcus-cell/aus-climate-drivers">Code</a></span></footer>
 <div id="tip" hidden></div>
 <a class="totop" href="#top" hidden>↑ Top</a>
 <script>{TIP_JS}</script>
