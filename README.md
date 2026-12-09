@@ -1,8 +1,8 @@
 # Australian Climate Drivers
 
 A weekly one-page brief on the main climate drivers of Australian rainfall and temperature:
-ENSO, the Indian Ocean Dipole, the Southern Annular Mode, the MJO, the subtropical ridge and
-blocking, and sea surface temperatures around Australia. It also shows how seasonal rainfall
+ENSO, the Indian Ocean Dipole, the Southern Annular Mode, the MJO, the Interdecadal Pacific
+Oscillation, the SPCZ and ITCZ/monsoon trough, and sea surface temperatures around Australia. It also shows how seasonal rainfall
 has played out in past years when ENSO combined with the IOD or SAM.
 
 ## How it works
