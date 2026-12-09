@@ -141,6 +141,7 @@ SRC = {
     "ozone": ("NASA Ozone Watch", "https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html"),
     "cpcstrat": ("NOAA CPC polar stratosphere", f"{CPC}/products/stratosphere/polar/polar.shtml"),
     "nmme": ("NOAA CPC NMME", f"{CPC}/products/NMME/current/plume.html"),
+    "ecmwf": ("ECMWF open charts (© ECMWF, CC BY 4.0)", "https://charts.ecmwf.int/products/seasonal_system5_nino_plumes"),
     "cpcprob": ("NOAA CPC ENSO probabilities", f"{CPC}/products/analysis_monitoring/enso/roni/probabilities/"),
     "cpcstr": ("NOAA CPC strength probabilities", f"{CPC}/products/analysis_monitoring/enso/roni/strengths/"),
     "bomenso": ("Bureau of Meteorology", "https://www.bom.gov.au/climate/enso/"),
@@ -949,7 +950,7 @@ def img(rel, alt, first=False):
 
 def ext(key, alt):
     m = outl.get("images", {}).get(key)
-    return img(m["file"], alt) if m else '<p class="missing">This NOAA CPC chart was not available at the last update.</p>'
+    return img(m["file"], alt) if m else '<p class="missing">This chart was not available at the last update.</p>'
 
 
 def ext_src(key):
@@ -1020,6 +1021,7 @@ page = f"""<!doctype html>
 <figure><h3>Relative Niño 3.4, weekly</h3>{fig_enso}<figcaption><b>{F()}</b> Relative Niño 3.4 (red) and the traditional index (dashed), last 52 weeks, from NOAA OISST v2.1. Band: BoM's ±0.8 °C. The relative index subtracts the 20°S–20°N mean anomaly and then rescales by S (about 1.2–1.4), so the gap between the lines is not simply the tropical-mean warming. {wk_cmp}{SRC_("oisst", "rn34", "bomenso", note=": weekly index computed here from OISST")}</figcaption></figure>
 <figure class="w2"><h3>Outlook: NOAA's official ENSO forecast</h3><div class="scrollx toend">{fig_outlook or '<p class="missing">CPC outlook not available at the last update.</p>'}</div><figcaption><b>{F()}</b> Left: RONI, three-month means. Right: <a href="{esc(outl.get('enso_strengths', {}).get('url', '#'))}">NOAA CPC's strength probabilities</a> for each coming season: each band spans one strength category of RONI and is shaded by its chance (numbers are percent; hover or tap for detail). Grey band: neutral, ±0.5 °C. {esc(prob_line)}. {SRC_("cpcstr", "cpcprob", "roni")}</figcaption></figure>
 <figure><h3>Model forecasts (NMME)</h3>{ext("nmme_nino34", "NMME model forecasts of Niño 3.4 for the next months, one line per model")}<figcaption><b>{F()}</b> North American Multi-Model Ensemble Niño 3.4 forecasts, each model's ensemble mean, bias-corrected ({ext_src("nmme_nino34")}). These are <em>traditional</em> Niño 3.4 anomalies, so they run about 1 °C above the relative index; read the timing of the decline, not the level. {SRC_("nmme")}</figcaption></figure>
+<figure class="w2"><h3>Model forecasts (ECMWF SEAS5)</h3>{ext("ecmwf_nino34", "ECMWF SEAS5 forecast of Niño 3.4 sea surface temperature anomalies, one line per ensemble member")}<figcaption><b>{F()}</b> ECMWF's SEAS5 seasonal forecast of Niño 3.4 sea surface temperature anomalies, one line per ensemble member, bias-corrected, as published by ECMWF. Like NMME these are <em>traditional</em> anomalies, not the relative index, so read the timing and the spread between members, not the level. Chart <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, © ECMWF, unchanged. {SRC_("ecmwf")}</figcaption></figure>
 <figure class="w3"><h3>ENSO since 1950</h3><div class="scrollx toend">{fig_roni}</div><figcaption><b>{F()}</b> NOAA's Relative Oceanic Niño Index (RONI), three-month means, its official ENSO index since February 2026. Band: NOAA's ±0.5 °C. Strongest El Niño peaks: {esc(peak_list)} °C (NOAA can revise recent values). {SRC_("roni")}</figcaption></figure>
 </div>
 </section>
@@ -1095,7 +1097,7 @@ page = f"""<!doctype html>
 <li><b>Maps.</b> Drawn each week from NOAA OISST v2.1 (7-day mean SST anomaly) and GPCP v2.3 (tropical rainfall), against 1991–2020. Coastlines come from OISST's 0.25° land mask.</li>
 <li><b>History tables.</b> Seasonal rainfall from the Bureau of Meteorology's AGCD v1.0.3 (0.05°, sampled every 0.5°; CC BY-NC 4.0), 1950–2024, read from NCI's public THREDDS server. NCI's public copy is a fixed release ending in 2024. Regions approximate the Bureau's: Northern / Southern Australia split at 26°S; South-eastern = south of 33.5°S and east of 135.5°E; South-western = south-west of a line from 30°S, 115°E; Tasmania.</li>
 <li><b>Vortex wind.</b> NASA Ozone Watch (zonal-mean wind at 60°S, 10 hPa, MERRA-2 then GEOS FP).</li>
-<li><b>Outlooks and stratosphere.</b> NOAA CPC's official ENSO probabilities and strength probabilities (RONI-based) are read from CPC's tables; the NMME plume and the stratosphere charts are NOAA CPC images, shown as published.</li>
+<li><b>Outlooks and stratosphere.</b> NOAA CPC's official ENSO probabilities and strength probabilities (RONI-based) are read from CPC's tables; the NMME plume and the stratosphere charts are NOAA CPC images, and the SEAS5 plume an ECMWF open chart (CC BY 4.0), all shown as published.</li>
 <li>All data files behind this page: <a href="data/">data/</a>. Every file carries the code that made it.</li>
 </ul></div>
 <div><h3>Known gaps</h3><ul>
@@ -1108,7 +1110,7 @@ page = f"""<!doctype html>
 </div>
 </section>
 </main>
-<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}); NASA (Ozone Watch). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
+<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}); NASA (Ozone Watch); ECMWF (SEAS5 Niño plume, CC BY 4.0). Diagrams drawn for this page. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a></span></footer>
 <div id="tip" hidden></div>
 <script>{TIP_JS}</script>
 </body>
