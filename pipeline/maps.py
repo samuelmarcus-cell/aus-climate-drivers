@@ -173,7 +173,7 @@ WARM_T, COOL_T = "#9A2E1C", "#1F4E8C"
 def colour(state):
     if any(w in state for w in ("El Niño", "Positive", "Warmer", "warm", "Above positive")):
         return WARM_T
-    if any(w in state for w in ("La Niña", "Negative", "Cooler", "cool", "Below negative", "broken down")):
+    if any(w in state for w in ("La Niña", "Negative", "Cooler", "cool", "Below negative")):
         return COOL_T
     return INK
 
@@ -261,18 +261,19 @@ if sam:
         ax.annotate("", xy=(x + 20, yb), xytext=(x, yb), zorder=6,
                     arrowprops=dict(arrowstyle="-|>,head_width=0.35,head_length=0.6", color="#3B4148", lw=2.2, alpha=0.75))
     label(ax, 34, -36, "Southern Annular Mode", [f"{sgn(sam['value'])} ({mon(sam['as_of'])} mean)",
-                                                ("westerlies held south" if sam["value"] > 0.5 else "westerlies further north" if sam["value"] < -0.5 else "near normal")],
-          colour(sam["state"] if abs(sam["value"]) >= 1 else ("Positive" if sam["value"] > 0.5 else "Negative" if sam["value"] < -0.5 else "")),
+                                                ("positive: westerlies held south" if sam["value"] >= 1 else "negative: westerlies further north"
+                                                 if sam["value"] <= -1 else "neutral (threshold ±1)")],
+          colour(sam["state"]),
           target=(48, yb + 1))
 # Polar vortex (stratosphere)
 vx = OUTL.get("vortex_u60_10", {}).get("rows", [])
 obs = [r for r in vx if r["u"] is not None and not r["fcst"]]
 if obs:
     o = obs[-1]
-    st = "broken down for the season" if o["u"] < 0 else ("strong" if o["u"] > o["p90"] else "weak" if o["u"] < o["p10"] else "near normal")
+    st = ("easterly: final warming at 10 hPa" if o["u"] < 0 else "strong" if o["u"] > o["p90"] else "weak" if o["u"] < o["p10"] else "near normal")
     label(ax, 196, -58.5, "Stratospheric polar vortex", [f"60°S, 10 hPa wind {sgn(o['u'], 1)} m/s ({dt.date.fromisoformat(o['date']):%-d %b})",
                                                        f"{st}; normal {sgn(o['mean'], 1)} m/s"],
-          COOL_T if o["u"] < o["p10"] or o["u"] < 0 else WARM_T if o["u"] > o["p90"] else INK)
+          COOL_T if o["u"] < o["p10"] else WARM_T if o["u"] > o["p90"] else INK)
 
 cb = fig.colorbar(pc, ax=ax, orientation="horizontal", fraction=0.04, pad=0.08, aspect=50, shrink=0.45,
                   ticks=levels[::2], anchor=(1.0, 0.5))

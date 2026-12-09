@@ -411,15 +411,17 @@ for name, rs in rain_sea.items():
                 continue                                    # the IOD is weak or absent outside winter-spring
             for a in CLASSES[pair[0]] + ["Any"]:
                 for b in CLASSES[pair[1]] + ["Any"]:
-                    yrs = [y for y in r.index if states[(sea, y)][pair[0]] is not None
-                           and states[(sea, y)][pair[1]] is not None
-                           and (a == "Any" or states[(sea, y)][pair[0]] == a)
+                    # "Any" means that driver is not used, so a year needs no value for it: ENSO-only
+                    # composites then run from 1950 even when paired with SAM (which starts in 1979)
+                    yrs = [y for y in r.index
+                           if (a == "Any" and states[(sea, y)][pair[0]] is not None or states[(sea, y)][pair[0]] == a)
                            and (b == "Any" or states[(sea, y)][pair[1]] == b)]
                     v = r[yrs]
                     comp.append({"key": f"{name}|{sea}|{pair[1]}|{a}|{b}", "region": name, "season": sea,
                                  "pairing": f"ENSO × {pair[1]}", "enso": a, "other": b, "n": len(yrs),
                                  "anom_pct": rnd(100 * (v.mean() / mean - 1), 0) if len(yrs) else None,
                                  "above_median_pct": rnd(100 * (v > med).mean(), 0) if len(yrs) else None,
+                                 "first": int(min(yrs)) if yrs else None, "last": int(max(yrs)) if yrs else None,
                                  "years": ", ".join(str(y) for y in yrs)})
 first_yr = {"IOD": int(min(y for (s, y) in states)), "SAM": 1979}
 write("rain_composites", comp,
@@ -480,7 +482,7 @@ add("IOD", "DMI monthly", dm_["date"], dm_["dmi"], "°C", cls(dm_["dmi"], T_IOD,
 sm_ = sam[-1]
 add("SAM", "SAM / AAO, monthly mean", sm_["date"], sm_["sam"], "std", cls(sm_["sam"], 1.0, "Positive SAM", "Negative SAM"),
     sam[-4]["sam"], "3 months", "NOAA CPC",
-    "A monthly mean. SAM swings over 1–3 weeks, so the daily index (BoM) can already differ")
+    "A monthly mean. SAM varies over days to weeks, so the Bureau's daily index can already differ")
 mj = mjo[-1]
 add("MJO", f"MJO phase {mj['phase']}", mj["date"], mj["amp"], "amplitude",
     f"Phase {mj['phase']}" + (" (active)" if mj["amp"] >= 1 else " (weak)"), mjo[-8]["amp"], "7 days",
