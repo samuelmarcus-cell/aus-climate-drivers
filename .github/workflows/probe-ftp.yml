@@ -10,6 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for p in anon/ anon/gen/ anon/home/ anon/gen/clim_data/ anon/home/ncc/ anon/home/ncc/www/ anon/home/ncc/www/sco/ anon/home/ncc/www/sco/soi/ anon/gen/fwo/; do
-            echo "=== $p"; curl -s --max-time 60 --list-only "ftp://ftp.bom.gov.au/$p" | head -80 || echo "(failed)"
+          for p in anon/home/ncc/www/awap/ anon/home/ncc/www/awap/rainfall/ anon/home/ncc/www/awap/rainfall/totals/ anon/home/ncc/www/awap/rainfall/totals/month/ anon/home/ncc/www/awap/rainfall/totals/month/grid/ anon/home/ncc/www/awap/rainfall/totals/month/grid/0.05/ anon/home/ncc/www/awap/rainfall/totals/month/grid/0.05/history/nat/ anon/home/ncc/www/awap/rainfall/rmonth/ anon/home/ncc/www/awap/temperature/ anon/home/ncc/www/awap/temperature/maxave/month/grid/0.05/ anon/home/ncc/www/awap/temperature/meanave/ anon/home/ncc/www/sco/grids/ anon/home/ncc/www/sst/ anon/home/ncc/www/rainfall/ anon/home/ozone/; do
+            echo "=== $p"; curl -s --max-time 60 --list-only "ftp://ftp.bom.gov.au/$p" | head -40 || echo "(failed)"
           done
