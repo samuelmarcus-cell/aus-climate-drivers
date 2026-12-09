@@ -126,7 +126,7 @@ def cached_series(key, ds, var, dates, first, spatial, reducer, chunk, refresh):
     because recent values are revised); only those and newer steps are downloaded.
     """
     path = os.path.join(CACHE, f"{key}.csv")
-    old = pd.read_csv(path, index_col=0, parse_dates=True) if os.path.exists(path) else None
+    old = pd.read_csv(path, index_col=0, parse_dates=True, float_precision="round_trip") if os.path.exists(path) else None
     start = first
     if old is not None and len(old):
         keep = old.index if refresh == 0 else old.index[:-refresh] if len(old) > refresh else old.index[:0]
@@ -601,7 +601,7 @@ add("MJO", f"MJO phase {mj['phase']}", mj["date"], mj["amp"], "amplitude",
 for k, lab in [("coral", "Coral Sea SST"), ("tasman", "Tasman Sea SST"), ("nwaus", "NW Australian seas SST"),
                ("seind", "SE Indian Ocean SST"), ("tropics", "Tropical mean SST (20°S–20°N)")]:
     r2, _ = last(seas_rows, k)
-    add("Seas", lab, r2["date"], r2[k], "°C anomaly", "Warmer than normal" if r2[k] > 0 else "Cooler than normal",
+    add("Seas", lab, r2["date"], r2[k], "°C anomaly", "Near normal" if abs(r2[k]) < 0.25 else "Warmer than normal" if r2[k] > 0 else "Cooler than normal",
         seas_rows[-4][k], "3 months", "NOAA PSL ERSSTv6 (computed here)")
 tp_, tpv = last(tpi_rows, "tpi")
 tl_, _ = last(tpi_rows, "tpi_13yr")

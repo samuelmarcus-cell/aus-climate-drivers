@@ -1,0 +1,604 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T01:55:14+00:00",
+  "title": "Design System: Australian climate drivers",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#14171A",
+        "oklch": "oklch(20.3% 0.008 248.2)",
+        "tonalRamp": [
+          "#090B0E",
+          "#222528",
+          "#3F4245",
+          "#5F6164",
+          "#808285",
+          "#A3A5A7",
+          "#C8C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#50565E",
+        "oklch": "oklch(45.1% 0.015 255.6)",
+        "tonalRamp": [
+          "#090B0E",
+          "#22252A",
+          "#3D4249",
+          "#5C6269",
+          "#7E8389",
+          "#A2A5AA",
+          "#C7C9CD",
+          "#EDEEF0"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#D5D8DC",
+        "oklch": "oklch(88.1% 0.006 255.5)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242526",
+          "#414244",
+          "#606163",
+          "#808285",
+          "#A3A5A8",
+          "#C6C9CD",
+          "#ECEFF2"
+        ]
+      },
+      "grid": {
+        "role": "neutral",
+        "displayName": "Grid",
+        "canonical": "#E7E9EC",
+        "oklch": "oklch(93.3% 0.005 258.3)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#A4A5A7",
+          "#C7C9CC",
+          "#EDEFF1"
+        ]
+      },
+      "plot-ground": {
+        "role": "neutral",
+        "displayName": "Plot Ground",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "threshold-band": {
+        "role": "neutral",
+        "displayName": "Threshold Band",
+        "canonical": "#EEF0F2",
+        "oklch": "oklch(95.4% 0.003 247.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252526",
+          "#414243",
+          "#606162",
+          "#818284",
+          "#A4A5A7",
+          "#C7C9CB",
+          "#EDEFF1"
+        ]
+      },
+      "axis-stroke": {
+        "role": "neutral",
+        "displayName": "Axis Stroke",
+        "canonical": "#8E959D",
+        "oklch": "oklch(66.7% 0.014 251.6)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5D6267",
+          "#7D838A",
+          "#9FA6AD",
+          "#C4CAD0",
+          "#EAEFF4"
+        ]
+      },
+      "link-underline": {
+        "role": "neutral",
+        "displayName": "Link Underline",
+        "canonical": "#AEB3B9",
+        "oklch": "oklch(76.5% 0.010 252.8)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#242527",
+          "#404245",
+          "#5E6165",
+          "#7F8387",
+          "#A1A5AB",
+          "#C5CACF",
+          "#EBEFF4"
+        ]
+      },
+      "muted-series": {
+        "role": "neutral",
+        "displayName": "Muted Series",
+        "canonical": "#B9BEC4",
+        "oklch": "oklch(79.9% 0.010 252.8)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#242527",
+          "#404245",
+          "#5F6165",
+          "#7F8387",
+          "#A1A5AB",
+          "#C5CACF",
+          "#EBEFF4"
+        ]
+      },
+      "no-data": {
+        "role": "neutral",
+        "displayName": "No Data",
+        "canonical": "#F1F2F4",
+        "oklch": "oklch(96.1% 0.003 264.5)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424243",
+          "#616162",
+          "#828283",
+          "#A4A5A6",
+          "#C8C9CB",
+          "#EDEEF0"
+        ]
+      },
+      "warm-text": {
+        "role": "primary",
+        "displayName": "Warm Text",
+        "canonical": "#A3202D",
+        "oklch": "oklch(46.9% 0.166 21.8)",
+        "tonalRamp": [
+          "#230000",
+          "#4D000A",
+          "#7C0F1D",
+          "#A92E36",
+          "#C3605F",
+          "#DA8D8A",
+          "#F0BAB7",
+          "#FFE7E5"
+        ]
+      },
+      "cool-text": {
+        "role": "primary",
+        "displayName": "Cool Text",
+        "canonical": "#1C5494",
+        "oklch": "oklch(44.5% 0.120 254.5)",
+        "tonalRamp": [
+          "#000A24",
+          "#00244D",
+          "#104279",
+          "#31629E",
+          "#5D85B6",
+          "#89A8CE",
+          "#B6CBE6",
+          "#E5F0FD"
+        ]
+      },
+      "rdbu-cool-deep": {
+        "role": "primary",
+        "displayName": "RdBu Cool Deep",
+        "canonical": "#2166AC",
+        "oklch": "oklch(50.5% 0.130 252.4)",
+        "tonalRamp": [
+          "#2166AC",
+          "#92C5DE",
+          "#F7F7F7",
+          "#F4A582",
+          "#B2182B"
+        ],
+        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+      },
+      "rdbu-cool-light": {
+        "role": "primary",
+        "displayName": "RdBu Cool Light",
+        "canonical": "#92C5DE",
+        "oklch": "oklch(79.6% 0.064 229.7)",
+        "tonalRamp": [
+          "#2166AC",
+          "#92C5DE",
+          "#F7F7F7",
+          "#F4A582",
+          "#B2182B"
+        ],
+        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+      },
+      "rdbu-neutral": {
+        "role": "primary",
+        "displayName": "RdBu Neutral",
+        "canonical": "#F7F7F7",
+        "oklch": "oklch(97.6% 0.000 89.9)",
+        "tonalRamp": [
+          "#2166AC",
+          "#92C5DE",
+          "#F7F7F7",
+          "#F4A582",
+          "#B2182B"
+        ],
+        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+      },
+      "rdbu-warm-light": {
+        "role": "primary",
+        "displayName": "RdBu Warm Light",
+        "canonical": "#F4A582",
+        "oklch": "oklch(79.1% 0.106 44.7)",
+        "tonalRamp": [
+          "#2166AC",
+          "#92C5DE",
+          "#F7F7F7",
+          "#F4A582",
+          "#B2182B"
+        ],
+        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+      },
+      "rdbu-warm-deep": {
+        "role": "primary",
+        "displayName": "RdBu Warm Deep",
+        "canonical": "#B2182B",
+        "oklch": "oklch(49.2% 0.185 22.4)",
+        "tonalRamp": [
+          "#2166AC",
+          "#92C5DE",
+          "#F7F7F7",
+          "#F4A582",
+          "#B2182B"
+        ],
+        "note": "Defined scale: ColorBrewer RdBu, linearly interpolated between these five stops."
+      },
+      "brbg-dry-deep": {
+        "role": "secondary",
+        "displayName": "BrBG Dry Deep",
+        "canonical": "#6F3F06",
+        "oklch": "oklch(41.7% 0.092 62.4)",
+        "tonalRamp": [
+          "#6F3F06",
+          "#DFC27D",
+          "#F5F5F5",
+          "#80CDC1",
+          "#01665E"
+        ],
+        "note": "Defined scale: ColorBrewer BrBG, rainfall only."
+      },
+      "brbg-dry-light": {
+        "role": "secondary",
+        "displayName": "BrBG Dry Light",
+        "canonical": "#DFC27D",
+        "oklch": "oklch(82.4% 0.094 87.5)",
+        "tonalRamp": [
+          "#6F3F06",
+          "#DFC27D",
+          "#F5F5F5",
+          "#80CDC1",
+          "#01665E"
+        ],
+        "note": "Defined scale: ColorBrewer BrBG, rainfall only."
+      },
+      "brbg-neutral": {
+        "role": "secondary",
+        "displayName": "BrBG Neutral",
+        "canonical": "#F5F5F5",
+        "oklch": "oklch(97.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#6F3F06",
+          "#DFC27D",
+          "#F5F5F5",
+          "#80CDC1",
+          "#01665E"
+        ],
+        "note": "Defined scale: ColorBrewer BrBG, rainfall only."
+      },
+      "brbg-wet-light": {
+        "role": "secondary",
+        "displayName": "BrBG Wet Light",
+        "canonical": "#80CDC1",
+        "oklch": "oklch(79.5% 0.079 183.3)",
+        "tonalRamp": [
+          "#6F3F06",
+          "#DFC27D",
+          "#F5F5F5",
+          "#80CDC1",
+          "#01665E"
+        ],
+        "note": "Defined scale: ColorBrewer BrBG, rainfall only."
+      },
+      "brbg-wet-deep": {
+        "role": "secondary",
+        "displayName": "BrBG Wet Deep",
+        "canonical": "#01665E",
+        "oklch": "oklch(45.9% 0.080 185.5)",
+        "tonalRamp": [
+          "#6F3F06",
+          "#DFC27D",
+          "#F5F5F5",
+          "#80CDC1",
+          "#01665E"
+        ],
+        "note": "Defined scale: ColorBrewer BrBG, rainfall only."
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Summary headline, one per page."
+      },
+      "reading": {
+        "displayName": "Reading",
+        "purpose": "Lead number above the headline, coloured by sign."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles in the left label column."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Figure titles above charts."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "Interpretive paragraph in the first viewport."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Base page text."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Table cells, matrix labels and values, methods lists."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Numbered figure captions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Column heads, year labels, units, keys."
+      },
+      "axis": {
+        "displayName": "Axis",
+        "purpose": "SVG tick labels."
+      }
+    },
+    "fonts": [
+      {
+        "family": "Public Sans",
+        "weights": [
+          400,
+          500,
+          600,
+          700
+        ],
+        "source": "site/fonts/public-sans-latin-*-normal.woff2",
+        "licence": "SIL OFL",
+        "display": "swap",
+        "preload": [
+          400,
+          600
+        ]
+      }
+    ],
+    "scales": [
+      {
+        "name": "rdbu",
+        "stops": [
+          "#2166AC",
+          "#92C5DE",
+          "#F7F7F7",
+          "#F4A582",
+          "#B2182B"
+        ],
+        "use": "Every anomaly except rainfall. Strip matrix rows saturate at 2.2 SD of each index; temperature grid at ±2.5 °C."
+      },
+      {
+        "name": "brbg",
+        "stops": [
+          "#6F3F06",
+          "#DFC27D",
+          "#F5F5F5",
+          "#80CDC1",
+          "#01665E"
+        ],
+        "use": "Rainfall only (Australian rainfall-map convention). Region grid and composites saturate at ±60%; composites with n<5 drawn at 45% intensity."
+      }
+    ],
+    "shadows": [
+      {
+        "name": "threshold-underline",
+        "value": "inset 0 -3px 0 rgba(20,23,26,.8)",
+        "purpose": "Data mark on strip-matrix cells beyond a BoM event threshold. Not elevation; the system has none."
+      }
+    ],
+    "strokes": [
+      {
+        "name": "hairline",
+        "value": "1px",
+        "purpose": "All divisions: rule, grid, or ink for table heads and footer."
+      },
+      {
+        "name": "cell-separator",
+        "value": "1px solid rgba(255,255,255,.55)",
+        "purpose": "Between matrix and region-grid cells."
+      },
+      {
+        "name": "january-mark",
+        "value": "1px solid rgba(20,23,26,.55)",
+        "purpose": "Left edge of each January column in the matrix."
+      },
+      {
+        "name": "focus",
+        "value": "2px solid #1C5494, offset 2px",
+        "purpose": "Keyboard focus on links and summaries."
+      },
+      {
+        "name": "current-outline",
+        "value": "2px solid #14171A, offset -2px",
+        "purpose": "Current combination in composite tables."
+      }
+    ],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "figs-two-up",
+        "value": "1100px"
+      },
+      {
+        "name": "single-column",
+        "value": "860px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "top-bar",
+      "description": "Sticky title, data date and section links over a hairline.",
+      "html": "<header class=\"ds-bar\"><b>Australian climate drivers</b><span class=\"ds-when\">Observed, data to 6 Dec 2026</span><nav><a href=\"#\">This week</a><a href=\"#\">Detail</a><a href=\"#\">History</a></nav></header>",
+      "css": ".ds-bar{display:flex;align-items:center;gap:1.5rem;height:2.75rem;padding:0 1.5rem;background:rgba(255,255,255,.96);border-bottom:1px solid #D5D8DC;font:400 14px/1.5 \"Public Sans\",system-ui,sans-serif;color:#14171A} .ds-bar b{font-weight:600} .ds-when{color:#50565E} .ds-bar nav{margin-left:auto;display:flex;gap:1.25rem} .ds-bar nav a{color:#50565E;text-decoration:none} .ds-bar nav a:hover{color:#14171A} .ds-bar nav a:focus-visible{outline:2px solid #1C5494;outline-offset:2px}"
+    },
+    {
+      "name": "Text Link",
+      "kind": "custom",
+      "refersTo": "link",
+      "description": "Ink link with a 1px grey underline that darkens on hover.",
+      "html": "<p class=\"ds-p\">Method after <a class=\"ds-link\" href=\"#\">L'Heureux et al. 2024</a>.</p>",
+      "css": ".ds-p{font:400 14px/1.5 \"Public Sans\",system-ui,sans-serif;color:#14171A} .ds-link{color:inherit;text-decoration:underline;text-decoration-color:#AEB3B9;text-underline-offset:.18em;text-decoration-thickness:1px} .ds-link:hover{text-decoration-color:#14171A} .ds-link:focus-visible{outline:2px solid #1C5494;outline-offset:2px;border-radius:1px}"
+    },
+    {
+      "name": "Anomaly Strip Matrix",
+      "kind": "custom",
+      "refersTo": "matrix-cell",
+      "description": "Signature: drivers as rows of monthly RdBu cells on one shared time axis, latest value at the right edge.",
+      "html": "<div class=\"ds-mx\"><span class=\"ds-g\">ENSO</span><span class=\"ds-l\">Relative Niño 3.4</span><span class=\"ds-c\" style=\"background:#92C5DE\"></span><span class=\"ds-c\" style=\"background:#C4DEEA\"></span><span class=\"ds-c\" style=\"background:#F7F7F7\"></span><span class=\"ds-c\" style=\"background:#F4A582\"></span><span class=\"ds-c\" style=\"background:#D66654\"></span><span class=\"ds-c\" style=\"background:#B2182B\"></span><span class=\"ds-c ds-over\" style=\"background:#B2182B\"></span><span class=\"ds-c ds-over\" style=\"background:#B2182B\"></span><span class=\"ds-v\"><b>+2.09</b><small>°C</small></span><span class=\"ds-g\"></span><span class=\"ds-l\">SOI</span><span class=\"ds-c\" style=\"background:#F4A582\"></span><span class=\"ds-c\" style=\"background:#F7F7F7\"></span><span class=\"ds-c\" style=\"background:#92C5DE\"></span><span class=\"ds-c\" style=\"background:#C4DEEA\"></span><span class=\"ds-c\" style=\"background:#92C5DE\"></span><span class=\"ds-c\" style=\"background:#2166AC\"></span><span class=\"ds-c\" style=\"background:#92C5DE\"></span><span class=\"ds-c\" style=\"background:#5A95C5\"></span><span class=\"ds-v\"><b class=\"ds-cool\">−1.1</b><small>std</small></span></div>",
+      "css": ".ds-mx{display:grid;grid-template-columns:4rem 9rem repeat(8,1.75rem) 4.5rem;font:400 .8125rem/1.5 \"Public Sans\",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#14171A} .ds-g{color:#50565E;font-size:.75rem;align-self:center} .ds-l{align-self:center;white-space:nowrap} .ds-c{height:1.625rem;border-right:1px solid rgba(255,255,255,.55)} .ds-c:hover{outline:1px solid #14171A;outline-offset:-1px} .ds-over{box-shadow:inset 0 -3px 0 rgba(20,23,26,.8)} .ds-v{display:flex;justify-content:flex-end;align-items:baseline;gap:.3rem;padding-top:.3rem} .ds-v b{font-weight:600;color:#A3202D} .ds-v b.ds-cool{color:#1C5494} .ds-v small{font-size:.6875rem;color:#50565E}"
+    },
+    {
+      "name": "Rainfall Region Grid",
+      "kind": "custom",
+      "refersTo": "region-grid-cell",
+      "description": "Regions by month, BrBG fill with the value printed; the rainfall exception to RdBu.",
+      "html": "<div class=\"ds-rg\"><span class=\"ds-rl\">South-eastern</span><span style=\"background:#A1712C;color:#FFFFFF\">−42</span><span style=\"background:#DFC27D;color:#14171A\">−18</span><span style=\"background:#F5F5F5;color:#14171A\">+2</span><span style=\"background:#80CDC1;color:#14171A\">+25</span><span style=\"background:#01665E;color:#FFFFFF\">+61</span></div>",
+      "css": ".ds-rg{display:grid;grid-template-columns:7.5rem repeat(5,3rem);font:400 .75rem/1.5 \"Public Sans\",system-ui,sans-serif;font-variant-numeric:tabular-nums} .ds-rg span{height:2rem;display:flex;align-items:center;justify-content:center;border-right:1px solid rgba(255,255,255,.6)} .ds-rg .ds-rl{justify-content:flex-start;font-size:.8125rem;color:#14171A;border:0} .ds-rg span:not(.ds-rl):hover{outline:1px solid #14171A;outline-offset:-1px}"
+    },
+    {
+      "name": "Values Table",
+      "kind": "custom",
+      "refersTo": "data-table-row",
+      "description": "Dense ruled table: bold right-aligned values, secondary-ink units and dates, state coloured by sign.",
+      "html": "<table class=\"ds-tw\"><thead><tr><th>Driver</th><th>Index</th><th class=\"ds-n\">Value</th><th>Unit</th><th>State</th></tr></thead><tbody><tr class=\"ds-gs\"><th>ENSO</th><td>Relative Niño 3.4, weekly</td><td class=\"ds-n\"><b>+2.66</b></td><td class=\"ds-u\">°C</td><td style=\"color:#A3202D\">El Niño</td></tr><tr><th></th><td>SOI, monthly</td><td class=\"ds-n\"><b>−1.1</b></td><td class=\"ds-u\">std</td><td style=\"color:#A3202D\">El Niño-like</td></tr></tbody></table>",
+      "css": ".ds-tw{border-collapse:collapse;font:400 .8125rem/1.5 \"Public Sans\",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#14171A} .ds-tw th,.ds-tw td{text-align:left;padding:.4375rem .75rem .4375rem 0;border-bottom:1px solid #E7E9EC} .ds-tw thead th{font-weight:500;color:#50565E;font-size:.75rem;border-bottom:1px solid #14171A} .ds-tw tbody th{font-weight:600} .ds-tw tr.ds-gs>*{border-top:1px solid #D5D8DC} .ds-n{text-align:right} .ds-n b{font-weight:600} .ds-u{color:#50565E} .ds-tw tbody tr:hover td{background:#F4F5F6}"
+    },
+    {
+      "name": "Composite Cell Table",
+      "kind": "custom",
+      "refersTo": "composite-cell",
+      "description": "ENSO x second-driver seasonal rainfall composites on BrBG; current combination outlined; small samples paler with a dagger.",
+      "html": "<table class=\"ds-ht\"><thead><tr><th></th><th>Positive IOD</th><th>Neutral</th></tr></thead><tbody><tr><th>El Niño</th><td class=\"ds-now\" style=\"background:#8A5A1B;color:#fff\"><b>−31%</b><small>n = 9</small></td><td style=\"background:#EAD9AE\"><b>−8%†</b><small>n = 4</small></td></tr></tbody></table>",
+      "css": ".ds-ht{border-collapse:collapse;font:400 .8125rem/1.5 \"Public Sans\",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#14171A} .ds-ht thead th{font-weight:500;color:#50565E;font-size:.75rem;padding:0 0 .375rem} .ds-ht tbody th{text-align:left;font-weight:500;padding-right:1rem} .ds-ht td{text-align:center;padding:.75rem 1.5rem;border:2px solid #fff} .ds-ht td b{display:block;font-size:1.125rem;font-weight:600;line-height:1.1} .ds-ht td small{font-size:.6875rem;opacity:.85} .ds-ht td.ds-now{outline:2px solid #14171A;outline-offset:-2px}"
+    },
+    {
+      "name": "Figure with Caption",
+      "kind": "card",
+      "refersTo": "figure-caption",
+      "description": "Uncontained figure: title, SVG chart with threshold band and real axes, numbered caption.",
+      "html": "<figure class=\"ds-fig\"><h3>Indian Ocean Dipole, weekly</h3><svg viewBox=\"0 0 300 120\"><rect x=\"30\" y=\"45\" width=\"266\" height=\"30\" fill=\"#EEF0F2\"/><line x1=\"30\" x2=\"296\" y1=\"20\" y2=\"20\" stroke=\"#E7E9EC\"/><line x1=\"30\" x2=\"296\" y1=\"60\" y2=\"60\" stroke=\"#8E959D\"/><line x1=\"30\" x2=\"296\" y1=\"100\" y2=\"100\" stroke=\"#E7E9EC\"/><text x=\"25\" y=\"23\" text-anchor=\"end\">+1</text><text x=\"25\" y=\"63\" text-anchor=\"end\">0</text><text x=\"25\" y=\"103\" text-anchor=\"end\">−1</text><path d=\"M30 70 L80 66 L130 58 L180 50 L230 40 L296 36\" fill=\"none\" stroke=\"#14171A\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/></svg><figcaption><b>Fig. 3.</b> Dipole Mode Index, last 52 weeks, OISST v2.1. Band: BoM's ±0.4 °C.</figcaption></figure>",
+      "css": ".ds-fig{margin:0;max-width:22rem;font-family:\"Public Sans\",system-ui,sans-serif;color:#14171A} .ds-fig h3{font-size:.875rem;font-weight:600;letter-spacing:-.011em;margin:0 0 .5rem} .ds-fig svg{width:100%;display:block} .ds-fig text{font-size:10px;fill:#50565E;font-variant-numeric:tabular-nums} .ds-fig figcaption{font-size:.78125rem;line-height:1.5;color:#50565E;margin-top:.625rem;max-width:80ch} .ds-fig figcaption b{color:#14171A;font-weight:600}"
+    },
+    {
+      "name": "Ramp Key",
+      "kind": "chip",
+      "refersTo": "matrix-cell",
+      "description": "Inline horizontal ramp legend with words at each end and the saturation rule stated.",
+      "html": "<div class=\"ds-key\"><span>Below normal</span><span class=\"ds-ramp\"><i style=\"background:#2166AC\"></i><i style=\"background:#92C5DE\"></i><i style=\"background:#F7F7F7\"></i><i style=\"background:#F4A582\"></i><i style=\"background:#B2182B\"></i></span><span>Above normal</span><span>· saturates at 2.2 standard deviations</span></div>",
+      "css": ".ds-key{display:flex;align-items:center;gap:.75rem;font:400 .75rem/1.5 \"Public Sans\",system-ui,sans-serif;color:#50565E} .ds-ramp{display:flex;width:12rem;height:.625rem} .ds-ramp i{flex:1}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Hovmöller Plate",
+    "overview": "The page is a journal figure plate set on white: every driver laid on one shared time axis so co-evolution is seen rather than inferred. Colour is data. The single diverging blue–white–red anomaly ramp carries every anomaly and every signed state, and nothing on the page is coloured for decoration. Structure comes from hairline rules, alignment and type weight, never from boxes, shadows or tinted panels.\n\nDensity is high and deliberate: a 12-row by 36-column strip matrix, a dense values table, and small multiples with real axes, all at 13–14px with tabular figures. The reader is a climate scientist who wants the number and its date first, then the method; the visual system serves that order. Every figure is numbered and captioned in journal style (bold \"Fig. n.\", then what is plotted, the period, and the source), and captions do the interpretive work that labels and legends would otherwise clutter.\n\nThe one sanctioned departure from the single-ramp doctrine is rainfall: rainfall anomalies use the brown–green BrBG ramp, the convention Australian rainfall maps use, so readers carry their BoM map-reading habits straight onto the page.",
+    "keyCharacteristics": [
+      "White plot ground, near-black ink, one diverging anomaly ramp (RdBu), plus BrBG for rainfall only.",
+      "The shared-time-axis strip matrix as the signature form; regional rain and temperature repeat its grammar.",
+      "Hairline 1px rules and square cells; no shadows, no radii, no pills, no cards.",
+      "One self-hosted sans (Public Sans 400–700) with tabular figures throughout.",
+      "Numbered figure captions with index, period and source on every chart."
+    ],
+    "rules": [
+      {
+        "name": "The Colour Is Data Rule",
+        "body": "No hue appears on the page unless it encodes a signed value. Chrome, headings, links and rules are ink and greys only.",
+        "section": "colors"
+      },
+      {
+        "name": "The Rainfall Exception Rule",
+        "body": "Rainfall anomalies use BrBG; every other anomaly, temperature included, uses RdBu. Never cross them: no BrBG for SST, no RdBu for rainfall.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sign Twice Rule",
+        "body": "Colour never carries sign alone. Every coloured value also prints its sign (+ or the true minus \"−\"), and state text names the state in words.",
+        "section": "colors"
+      },
+      {
+        "name": "The Number First Rule",
+        "body": "A value and its date lead; interpretation follows in lighter, secondary-ink type. The reading sits above the headline, not inside it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Fig. n. Rule",
+        "body": "Every chart is a <figure> with a caption opening \"Fig. n.\", then what is plotted, the period, and the source. Numbering runs continuously down the page.",
+        "section": "typography"
+      },
+      {
+        "name": "The Shared Axis Rule",
+        "body": "Time-indexed strips align on one column grid and read left to right to the latest month at the right edge, where the current value is printed. A new driver joins as a new row, never as a separate card.",
+        "section": "layout"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Every division is a 1px line or space. If a boundary seems to need a box or a shadow, use a rule.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No Container Rule",
+        "body": "No rounded containers, no cards, no pills or badges. State is set as coloured text in a table cell.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** put every new time-indexed driver into the strip matrix as a row on the shared monthly axis.",
+      "**Do** use RdBu for every anomaly except rainfall, and BrBG for rainfall, saturating each scale explicitly and stating the saturation in the key or caption.",
+      "**Do** print the sign (+ / −) and the unit beside every coloured value, and name states in words.",
+      "**Do** caption every figure \"Fig. n.\" with what is plotted, the period and the source.",
+      "**Do** separate with 1px rules (rule, grid, or ink for strongest divisions) and whitespace.",
+      "**Do** keep tabular figures on everywhere numbers align."
+    ],
+    "donts": [
+      "**Don't** use metric cards, pills, badges or sparkline tiles; the matrix and table replace them.",
+      "**Don't** add shadows, tinted panels or rounded corners to any container.",
+      "**Don't** introduce a hue that does not encode a signed value, or a second typeface.",
+      "**Don't** colour rainfall with RdBu or any non-rainfall anomaly with BrBG.",
+      "**Don't** let colour carry sign or state alone."
+    ]
+  }
+}
