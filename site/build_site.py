@@ -916,7 +916,13 @@ h1{font-size:2rem;line-height:1.15;letter-spacing:-.02em;max-width:22ch;text-wra
 .mgrid ul{margin:.25rem 0 1rem 1.1rem;padding:0;display:grid;gap:.5rem}
 .mgrid li{font-size:.8125rem;line-height:1.55;color:var(--ink2)}
 .mgrid li b{color:var(--ink)}
-.seg{display:inline-flex;border:1px solid var(--ink);margin:0 0 1.5rem}
+.seg,.bseg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--ink);margin:0 0 1.5rem}
+.bseg{margin:0;flex-wrap:nowrap}
+.bseg button{font:inherit;font-size:.75rem;font-weight:600;padding:.3rem .55rem;white-space:nowrap;border:0;background:#fff;color:var(--ink);cursor:pointer}
+.bseg button+button{border-left:1px solid var(--ink)}
+.bseg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.bom-ctl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5rem .75rem;align-items:center;margin-bottom:1rem}.bom-ctl .lab{font-size:.75rem;color:var(--ink2)}.bom-ctl .scrollx{scrollbar-width:none}
+.bom-fig img{width:100%;height:auto;display:block}.bom-fig img[hidden]{display:none}.bom-miss{font-size:.875rem;color:var(--ink2)}
 .seg button{font:inherit;font-size:.875rem;font-weight:600;padding:.4rem 1rem;border:0;background:#fff;color:var(--ink);cursor:pointer}
 .seg button+button{border-left:1px solid var(--ink)}
 .seg button[aria-selected=true]{background:var(--ink);color:#fff}
@@ -1457,6 +1463,34 @@ DECILE_WORD = {1: "very much below average", 2: "below average", 3: "below avera
                6: "average", 7: "average", 8: "above average", 9: "above average", 10: "very much above average"}
 
 
+BOM_MAP_TYPES = [("decile", "Deciles"), ("percent", "% of average"), ("anomaly", "Difference from average"), ("totals", "Totals")]
+BOM_MAP_PERIODS = [("daily", "Day"), ("week", "Week"), ("month", "Month"), ("3month", "3 months"), ("6month", "6 months"),
+                   ("12month", "12 months"), ("24month", "24 months"), ("36month", "36 months")]
+
+
+def bom_maps(span3):
+    """The Bureau's own rainfall maps, loaded straight from bom.gov.au by the reader's browser (nothing is
+    downloaded by the build). Buttons pick the map type and period; if the Bureau has no map at that
+    address, the figure says so and shows this page's SILO map of the last three months instead."""
+    tb = "".join(f'<button type="button" data-k="type" data-v="{k}" aria-pressed="{str(k == "decile").lower()}">{esc(l)}</button>' for k, l in BOM_MAP_TYPES)
+    pb = "".join(f'<button type="button" data-k="period" data-v="{k}" aria-pressed="{str(k == "3month").lower()}">{esc(l)}</button>' for k, l in BOM_MAP_PERIODS)
+    fallback = img(RR["map"], f"Map of Australian rainfall for {span3} as a percentage of the 1991–2020 average") if RR else ""
+    return (
+        '<figure class="bom-fig"><h3>The Bureau\'s rainfall maps</h3>'
+        f'<div class="bom-ctl"><span class="lab">Map</span><div class="scrollx"><div class="bseg" role="group" aria-label="Map type">{tb}</div></div>'
+        f'<span class="lab">Period</span><div class="scrollx"><div class="bseg" role="group" aria-label="Period">{pb}</div></div></div>'
+        '<a class="full" id="bom-a" href="https://www.bom.gov.au/climate/maps/rainfall/">'
+        '<img id="bom-img" alt="Bureau of Meteorology rainfall map: deciles, last three months" loading="lazy" '
+        'src="https://www.bom.gov.au/web03/ncc/www/awap/rainfall/decile/3month/colour/latest.gif"></a>'
+        f'<div id="bom-miss" class="bom-miss" hidden><p>The Bureau\'s map for this choice did not load: it may not publish that combination, '
+        f'or it may have moved it. See its <a href="https://www.bom.gov.au/climate/maps/rainfall/">rainfall maps</a>. '
+        f'This page\'s own map of {esc(span3)} (% of the {RR.get("clim", "1991–2020")} average, from SILO) is shown instead.</p>{fallback}</div>'
+        f'<figcaption><b>{F()}</b> The latest map for each choice, as published by the Bureau and loaded from bom.gov.au when you open this page; '
+        'deciles rank against all years since 1900. Bureau of Meteorology, © Commonwealth of Australia, '
+        '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a class="mlink" href="#m-rain">Method</a> '
+        '<span class="src">Source: <a href="https://www.bom.gov.au/climate/maps/rainfall/">Bureau of Meteorology rainfall maps</a>.</span></figcaption></figure>')
+
+
 def rain_section():
     """Recent Australian rainfall: map of the last three months, a regional table, and 24 months by region."""
     if not RR:
@@ -1505,11 +1539,10 @@ def rain_section():
     return (
         '<section id="rain">\n'
         '<div class="sh"><h2><span class="num">07</span>Australian rainfall</h2>'
-        f'<p>Rainfall to the end of {esc(last)} against the {RR["clim"]} average and every year since 1900, from SILO\'s grids of Bureau of Meteorology '
-        'observations. For the Bureau\'s own maps, see its <a href="https://www.bom.gov.au/climate/maps/rainfall/">rainfall maps</a>.</p></div>\n'
+        f'<p>The Bureau\'s own rainfall maps, for any period it publishes, beside regional figures to the end of {esc(last)} computed here '
+        f'from SILO\'s grids of Bureau of Meteorology observations, against the {RR["clim"]} average and every year since 1900.</p></div>\n'
         '<div class="two rain-two">'
-        f'<figure class="map"><h3>Last three months</h3>{img(RR["map"], f"Map of Australian rainfall for {span3} as a percentage of the 1991–2020 average")}'
-        f'<figcaption><b>{F()}</b> Rainfall for {esc(span3)} as % of the {RR["clim"]} average, on a 0.25° grid. <a class="mlink" href="#m-rain">Method</a> {src}</figcaption></figure>'
+        f'{bom_maps(span3)}'
         f'<figure><h3>By region</h3>{"".join(tb)}<figcaption><b>{F()}</b> % of the {RR["clim"]} average and decile among all years since 1900 '
         '(1 = driest tenth, 10 = wettest tenth). Regions as in the history tables. Hover a cell for totals. '
         f'<a class="mlink" href="#m-rain">Method</a> {src}</figcaption></figure></div>\n'
@@ -1782,6 +1815,7 @@ page = f"""<!doctype html>
 <li>Left out: hail and severe thunderstorms, for want of a study linking them to these drivers that could be read in full; drought, which builds from the rainfall row over several seasons.</li>
 </ul></details>
 <details id="m-rain"><summary>Australian rainfall</summary><ul>
+<li>The Bureau's rainfall maps are its published images, loaded from bom.gov.au by your browser when you open the page; this site does not download or store them. The buttons switch between the Bureau's map types and periods; where it publishes no map for a choice, the figure says so and shows this page's SILO map instead.</li>
 <li>Monthly rainfall grids from <a href="https://www.longpaddock.qld.gov.au/silo/">SILO</a>, which the Queensland Government interpolates from Bureau of Meteorology station observations (and a few other providers) and publishes under CC BY 4.0. The Bureau's own gridded analysis (AGCD) is used for the history tables, but its public copy runs about a year behind, so it cannot show recent months.</li>
 <li>The 0.05° grids are averaged into 0.25° cells. Regional values are area means over land, weighted by cos(latitude), for the same six regions as the history tables (approximations of the Bureau's regions).</li>
 <li>Percentages are against the 1991–2020 mean for the same months. Deciles rank the total against the same months in every complete year since 1900 (lowest tenth = decile 1); "record" means below or above every earlier year. The Bureau ranks against the same record and uses the same decile words.</li>
@@ -1820,6 +1854,8 @@ page = f"""<!doctype html>
 <div id="tip" hidden></div>
 <a class="totop" href="#top" hidden>↑ Top</a>
 <script>{TIP_JS}</script>
+<script>(()=>{{const im=document.getElementById('bom-img');if(!im)return;const miss=document.getElementById('bom-miss'),a=document.getElementById('bom-a');const st={{type:'decile',period:'3month'}};const names={{decile:'deciles',percent:'% of average',anomaly:'difference from average',totals:'totals'}};const set=()=>{{im.hidden=false;miss.hidden=true;im.src=`https://www.bom.gov.au/web03/ncc/www/awap/rainfall/${{st.type}}/${{st.period}}/colour/latest.gif`;im.alt=`Bureau of Meteorology rainfall map: ${{names[st.type]}}, ${{st.period}}`;}};const fail=()=>{{im.hidden=true;miss.hidden=false;}};im.addEventListener('error',fail);if(im.complete&&im.naturalWidth===0&&im.getAttribute('loading')!=='lazy')fail();im.loading='eager';if(im.complete&&im.naturalWidth===0)im.src=im.src;document.querySelectorAll('.bseg button').forEach(b=>b.addEventListener('click',()=>{{st[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));set();}}));}})();
+</script>
 </body>
 </html>
 """

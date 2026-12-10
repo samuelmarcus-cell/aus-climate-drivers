@@ -95,7 +95,7 @@ open _site/index.html
 | SAM | Antarctic Oscillation index, monthly | NOAA CPC |
 | MJO | Real-time OLR MJO index (ROMI), plotted in RMM convention (x = PC2, y = −PC1); CPC time–longitude charts of OLR and 200 hPa velocity potential | NOAA PSL, NOAA CPC |
 | Polar vortex | Zonal-mean zonal wind at 60°S, 10 hPa, daily, with 1979-onward percentiles; NOAA CPC vortex, heat-flux, PSC and ozone-hole charts | NASA Ozone Watch, NOAA CPC |
-| Australian rainfall | Last month, three months and twelve months by region (% of 1991–2020 average, decile since 1900); map of the last three months; 24 months by region | SILO (Queensland Government, from Bureau of Meteorology observations) |
+| Australian rainfall | The Bureau's rainfall maps (deciles, % of average, difference from average, totals; day to 36 months), loaded from bom.gov.au by the reader's browser; last month, three months and twelve months by region (% of 1991–2020 average, decile since 1900); map of the last three months; 24 months by region | SILO (Queensland Government, from Bureau of Meteorology observations) |
 | Tropical rainfall | Monthly rainfall anomaly map, Maritime Continent and western Pacific | GPCP v2.3 |
 | Seas | Coral Sea, Tasman Sea, NW Australian seas, SE Indian Ocean, and the 20°S–20°N tropical mean | ERSSTv6 |
 | History rainfall | AGCD v1.0.3 seasonal totals, 1950–2024, over regions approximating BoM's | Bureau of Meteorology (NCI) |
