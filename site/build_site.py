@@ -124,6 +124,7 @@ def load_opt(name):
 
 
 maps = load_opt("maps.json")
+RR = load_opt("rain_recent.json")      # recent Australian rainfall (pipeline/rain_recent.py)
 
 # Every figure and table row names its source with a link (all checked to resolve).
 CPC = "https://www.cpc.ncep.noaa.gov"
@@ -147,6 +148,7 @@ SRC = {
     "cpcstr": ("NOAA CPC strength probabilities", f"{CPC}/products/analysis_monitoring/enso/roni/strengths/"),
     "bomenso": ("Bureau of Meteorology", "https://www.bom.gov.au/climate/enso/"),
     "c3s": ("Copernicus Climate Change Service seasonal charts (ECMWF SEAS5)", "https://climate.copernicus.eu/charts/packages/c3s_seasonal/products/c3s_seasonal_plume_ecmf?area=iod&type=plume"),
+    "silo": ("SILO (Queensland Government), from Bureau of Meteorology observations, CC BY 4.0", "https://www.longpaddock.qld.gov.au/silo/gridded-data/"),
     "cpcmjo": ("NOAA CPC MJO monitoring", f"{CPC}/products/precip/CWlink/MJO/mjo.shtml"),
 }
 
@@ -861,7 +863,7 @@ span.num{display:inline-block;min-width:2.1em;font-variant-numeric:tabular-nums;
 .sh h2 .num{font-size:.875rem;vertical-align:.4em;min-width:2.2rem}
 .contents{margin-top:2.5rem;border-top:1px solid var(--rule);padding-top:1rem}
 .contents .c-h{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:.5rem}
-.contents ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 2rem}
+.contents ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 2rem}
 .contents li{border-bottom:1px solid var(--rule);padding:.625rem 0}
 .contents li>a{display:grid;grid-template-columns:2rem 1fr;text-decoration:none;color:var(--ink)}
 .contents li>a .num{grid-row:1/3;font-size:.8125rem;padding-top:.1rem}
@@ -1044,6 +1046,12 @@ svg.ch .pv{font-size:calc(12px / var(--k));font-weight:600}
 .missing{color:var(--ink2);font-size:.8125rem;border:1px dashed var(--rule);padding:1rem}
 footer{max-width:1320px;margin:0 auto;padding:1.25rem var(--pad) 2.5rem;border-top:1px solid var(--ink);display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:space-between;font-size:.75rem;color:var(--ink2)}
 .scrollx{overflow-x:auto}
+.rain-two{align-items:start}
+.ht.rt{table-layout:fixed}.ht.rt td{width:auto}.ht.rt tbody th{width:6.5rem}
+.rs{border-collapse:separate;border-spacing:2px;width:100%;min-width:44rem;font-size:.6875rem}
+.rs thead th{font-weight:500;color:var(--ink2);text-align:center;padding:0 0 .25rem}.rs thead th i{font-style:normal;display:block;color:var(--ink2)}
+.rs tbody th{text-align:left;font-weight:500;font-size:.75rem;padding-right:.75rem;white-space:nowrap;width:6.5rem}
+.rs td{height:1.5rem;min-width:1.1rem}
 .bg.im{display:block}
 .imx{border-collapse:collapse;width:100%;min-width:62rem;table-layout:fixed;font-size:.75rem;line-height:1.3;margin-top:.75rem}
 .imx thead th{font-weight:600;font-size:.75rem;text-align:left;vertical-align:bottom;padding:.625rem .4rem .45rem;border-bottom:2px solid var(--ink)}
@@ -1445,6 +1453,72 @@ def ss_persist():
     return "".join(o)
 
 
+DECILE_WORD = {1: "very much below average", 2: "below average", 3: "below average", 4: "average", 5: "average",
+               6: "average", 7: "average", 8: "above average", 9: "above average", 10: "very much above average"}
+
+
+def rain_section():
+    """Recent Australian rainfall: map of the last three months, a regional table, and 24 months by region."""
+    if not RR:
+        return ('<section id="rain"><div class="sh"><h2><span class="num">07</span>Australian rainfall</h2>'
+                '<p class="missing">Recent rainfall was not available at the last update.</p></div></section>\n')
+    regs = [(k, lab) for k, lab in HX_REG]
+    mlab_ = lambda ym: dt.date(int(ym[:4]), int(ym[5:7]), 1).strftime("%b %Y")
+    t3 = RR["three"]
+    span3 = f"{mlab_(t3[0])[:3]}–{mlab_(t3[-1])}" if t3[0][:4] == t3[-1][:4] else f"{mlab_(t3[0])} – {mlab_(t3[-1])}"
+    last = mlab_(RR["last_month"])
+    cols = [("m1", last), ("m3", span3), ("m12", "Last 12 months")]
+
+    def cell(st, reg, what):
+        bg, fg = ramp(max(-60, min(60, st["pct"] - 100)), 60, BRBG)
+        rec = f", {st['record']} on record" if st.get("record") else ""
+        tip = (f"{reg}, {what}: {st['mm']:.0f} mm, {st['pct']}% of the {RR['clim']} average; decile {st['decile']} "
+               f"({DECILE_WORD[st['decile']]}{rec}) among {st['n']} years, {st['years']}")
+        d = f"decile {st['decile']}" + (" · record" if st.get("record") else "")
+        return f'<td style="background:{bg};color:{fg}" data-tip="{esc(tip)}"><b>{st["pct"]}%</b><small>{d}</small></td>'
+
+    tb = ['<table class="ht rt"><thead><tr><th></th>' + "".join(f'<th scope="col">{esc(c)}</th>' for _, c in cols) + "</tr></thead><tbody>"]
+    for k, lab in regs:
+        r = RR["regions"].get(k)
+        if not r:
+            continue
+        tb.append(f'<tr><th scope="row">{esc(lab)}</th>' + "".join(cell(r[c], lab, w) for c, w in cols) + "</tr>")
+    tb.append("</tbody></table>")
+
+    # 24 months by region: each cell that month's rainfall as % of its 1991-2020 average
+    months = [x["month"] for x in RR["series"]["Australia"]]
+    st = ['<div class="scrollx"><table class="rs"><thead><tr><th></th>']
+    for i, m in enumerate(months):
+        lab = dt.date(int(m[:4]), int(m[5:7]), 1).strftime("%b")[0] + (f'<i>{m[2:4]}</i>' if m[5:7] == "01" or i == 0 else "")
+        st.append(f'<th scope="col">{lab}</th>')
+    st.append("</tr></thead><tbody>")
+    for k, lab in regs:
+        st.append(f'<tr><th scope="row">{esc(lab)}</th>')
+        for x in RR["series"].get(k, []):
+            bg, fg = ramp(max(-80, min(80, x["pct"] - 100)), 80, BRBG)
+            tip = f"{lab}, {mlab_(x['month'])}: {x['mm']:.0f} mm, {x['pct']}% of the {RR['clim']} average"
+            st.append(f'<td style="background:{bg}" data-tip="{esc(tip)}"></td>')
+        st.append("</tr>")
+    st.append("</tbody></table></div>")
+
+    src = SRC_("silo", note=": computed here")
+    return (
+        '<section id="rain">\n'
+        '<div class="sh"><h2><span class="num">07</span>Australian rainfall</h2>'
+        f'<p>Rainfall to the end of {esc(last)} against the {RR["clim"]} average and every year since 1900, from SILO\'s grids of Bureau of Meteorology '
+        'observations. For the Bureau\'s own maps, see its <a href="https://www.bom.gov.au/climate/maps/rainfall/">rainfall maps</a>.</p></div>\n'
+        '<div class="two rain-two">'
+        f'<figure class="map"><h3>Last three months</h3>{img(RR["map"], f"Map of Australian rainfall for {span3} as a percentage of the 1991–2020 average")}'
+        f'<figcaption><b>{F()}</b> Rainfall for {esc(span3)} as % of the {RR["clim"]} average, on a 0.25° grid. <a class="mlink" href="#m-rain">Method</a> {src}</figcaption></figure>'
+        f'<figure><h3>By region</h3>{"".join(tb)}<figcaption><b>{F()}</b> % of the {RR["clim"]} average and decile among all years since 1900 '
+        '(1 = driest tenth, 10 = wettest tenth). Regions as in the history tables. Hover a cell for totals. '
+        f'<a class="mlink" href="#m-rain">Method</a> {src}</figcaption></figure></div>\n'
+        f'<figure style="margin-top:2.5rem"><h3>Month by month, last 24 months</h3>{"".join(st)}'
+        f'<figcaption><b>{F()}</b> Each month\'s rainfall as % of its {RR["clim"]} average: brown drier, green wetter, saturating at ±80 percentage points. '
+        f'Hover a cell for the value. <a class="mlink" href="#m-rain">Method</a> {src}</figcaption></figure>\n'
+        '</section>\n')
+
+
 def impacts_block():
     """Matrix of typical impacts: rows are impacts, columns driver states. Each cell is a short claim,
     its fuller sentence on hover, and numbered links to the reference list below the table."""
@@ -1572,13 +1646,13 @@ page = f"""<!doctype html>
 <span id="top"></span>
 <header class="bar"><div class="bar-in">
 <a class="home" href="#top" title="Back to the top">Australian climate drivers</a><span class="when">Observed, data to {data_to}</span>
-<nav aria-label="Sections"><a href="#glance">At a glance</a><a href="#enso">ENSO</a><a href="#iod">Indian Ocean Dipole</a><a href="#south">SAM and seas</a><a href="#tropics">MJO and tropics</a><a href="#strat">Stratosphere</a><a href="#background">Background</a><a href="#methods">Methods</a></nav>
+<nav aria-label="Sections"><a href="#glance">At a glance</a><a href="#enso">ENSO</a><a href="#iod">IOD</a><a href="#south">SAM and seas</a><a href="#tropics">MJO and tropics</a><a href="#strat">Stratosphere</a><a href="#rain">Rainfall</a><a href="#background">Background</a><a href="#methods">Methods</a></nav>
 </div></header>
 <main>
 
 <section id="now">
 <div class="hero"><div class="hero-text"><p class="kicker">Week to {esc(nice_date(n34["as_of"]))}</p><h1>{esc(head)}</h1>{findings_html}</div>{tiles_html}</div>
-<nav class="contents" aria-label="Contents"><h2 class="c-h">Contents</h2><ol><li><a href="#glance"><span class="num">01</span><b>At a glance</b><span>Every index's latest value and its last 36 months</span></a></li><li><a href="#enso"><span class="num">02</span><b>ENSO</b><span>Weekly index, model plumes, NOAA's outlook, record since 1950</span></a></li><li><a href="#iod"><span class="num">03</span><b>Indian Ocean Dipole</b><span>Weekly Dipole Mode Index and ECMWF's forecast plume</span></a></li><li><a href="#south"><span class="num">04</span><b>SAM and seas</b><span>Southern Annular Mode and the seas around Australia</span></a></li><li><a href="#tropics"><span class="num">05</span><b>MJO and tropics</b><span>MJO track, tropical rainfall and time–longitude charts</span></a></li><li><a href="#strat"><span class="num">06</span><b>Stratosphere</b><span>Polar vortex, wave forcing and the ozone hole</span></a></li><li><a href="#background"><span class="num">07</span><b>Background</b><span>Past seasons, typical impacts, how the drivers work, what keeps SAM going</span></a><span class="c-sub"><a href="#history">Past seasons</a> · <a href="#impacts">Typical impacts</a> · <a href="#bg-enso">How the drivers work</a> · <a href="#samstrat">What keeps SAM going</a></span></li><li><a href="#methods"><span class="num">08</span><b>Methods</b><span>Data, definitions, thresholds and known gaps</span></a></li></ol></nav>
+<nav class="contents" aria-label="Contents"><h2 class="c-h">Contents</h2><ol><li><a href="#glance"><span class="num">01</span><b>At a glance</b><span>Every index's latest value and its last 36 months</span></a></li><li><a href="#enso"><span class="num">02</span><b>ENSO</b><span>Weekly index, model plumes, NOAA's outlook, record since 1950</span></a></li><li><a href="#iod"><span class="num">03</span><b>Indian Ocean Dipole</b><span>Weekly Dipole Mode Index and ECMWF's forecast plume</span></a></li><li><a href="#south"><span class="num">04</span><b>SAM and seas</b><span>Southern Annular Mode and the seas around Australia</span></a></li><li><a href="#tropics"><span class="num">05</span><b>MJO and tropics</b><span>MJO track, tropical rainfall and time–longitude charts</span></a></li><li><a href="#strat"><span class="num">06</span><b>Stratosphere</b><span>Polar vortex, wave forcing and the ozone hole</span></a></li><li><a href="#rain"><span class="num">07</span><b>Australian rainfall</b><span>Last month, three months and year, by region and month</span></a></li><li><a href="#background"><span class="num">08</span><b>Background</b><span>Past seasons, typical impacts, how the drivers work, what keeps SAM going</span></a><span class="c-sub"><a href="#history">Past seasons</a> · <a href="#impacts">Typical impacts</a> · <a href="#bg-enso">How the drivers work</a> · <a href="#samstrat">What keeps SAM going</a></span></li><li><a href="#methods"><span class="num">09</span><b>Methods</b><span>Data, definitions, thresholds and known gaps</span></a></li></ol></nav>
 <p class="disclaimer">An independent summary built from public data each week. It is not a Bureau of Meteorology or NOAA product, and the states shown here are not official declarations: for those, see the <a href="https://www.bom.gov.au/climate/enso/">Bureau's Climate Driver Update</a>. The code, charts and text were prepared with the help of Claude Opus 5.5, an AI model by Anthropic, and reviewed by the author. It may contain mistakes: check key numbers against the linked sources before you rely on them.</p>
 {stale_html}
 <figure class="map wide"><div class="scrollx">{img("maps/drivers_map.png", "Map from the tropics to Antarctica showing sea surface temperature anomalies, with each climate driver labelled at the region it describes and its latest value", first=True)}</div>
@@ -1646,8 +1720,9 @@ page = f"""<!doctype html>
 </div>
 </section>
 
+{rain_section()}
 <section id="background">
-<div class="sh"><h2><span class="num">07</span>Background</h2><p>How past seasons played out, what each driver typically brings, how each works, and what keeps SAM going.</p></div>
+<div class="sh"><h2><span class="num">08</span>Background</h2><p>How past seasons played out, what each driver typically brings, how each works, and what keeps SAM going.</p></div>
 <div class="bg" id="history"><h3>How past seasons played out</h3><p class="hx-note">Rainfall as % departure from the 1991–2020 average (Bureau AGCD, 1950–2024; SAM from 1979). n = seasons; † = fewer than five, drawn paler. Hover a cell for its years. History, not a forecast. <a class="mlink" href="#m-history">Method</a></p>
 {hist_panels()}
 </div>
@@ -1660,7 +1735,7 @@ page = f"""<!doctype html>
 {ss_block()}</section>
 
 <section id="methods">
-<div class="sh"><h2><span class="num">08</span>Methods</h2><p>Everything behind the page, by topic. For Australian forecasts, use the <a href="https://www.bom.gov.au/climate/outlooks/">Bureau's</a>.</p></div>
+<div class="sh"><h2><span class="num">09</span>Methods</h2><p>Everything behind the page, by topic. For Australian forecasts, use the <a href="https://www.bom.gov.au/climate/outlooks/">Bureau's</a>.</p></div>
 <div class="mgrid">
 <details id="m-indices"><summary>Indices, thresholds and base periods</summary><ul>
 <li><b>ENSO.</b> Relative Niño 3.4 = S × (Niño 3.4 anomaly − 20°S–20°N tropical mean SST anomaly), with S per calendar month from ERSSTv6 (1950–2020), following <a href="https://doi.org/10.1175/JCLI-D-23-0406.1">L'Heureux et al. 2024</a> and <a href="https://doi.org/10.1088/1748-9326/abe9ed">van Oldenborgh et al. 2021</a>. The weekly index is computed here from NOAA OISST v2.1; the monthly RONI is NOAA CPC's. The traditional index is shown for comparison only: it is not relative to the warming tropics, so it overstates El Niño.</li>
@@ -1706,6 +1781,12 @@ page = f"""<!doctype html>
 <li>The marine-heatwave cells were checked against the authors' preprint of Gregory et al. 2024. The snow cells come from the Bureau's summary of its Spencers Creek analysis.</li>
 <li>Left out: hail and severe thunderstorms, for want of a study linking them to these drivers that could be read in full; drought, which builds from the rainfall row over several seasons.</li>
 </ul></details>
+<details id="m-rain"><summary>Australian rainfall</summary><ul>
+<li>Monthly rainfall grids from <a href="https://www.longpaddock.qld.gov.au/silo/">SILO</a>, which the Queensland Government interpolates from Bureau of Meteorology station observations (and a few other providers) and publishes under CC BY 4.0. The Bureau's own gridded analysis (AGCD) is used for the history tables, but its public copy runs about a year behind, so it cannot show recent months.</li>
+<li>The 0.05° grids are averaged into 0.25° cells. Regional values are area means over land, weighted by cos(latitude), for the same six regions as the history tables (approximations of the Bureau's regions).</li>
+<li>Percentages are against the 1991–2020 mean for the same months. Deciles rank the total against the same months in every complete year since 1900 (lowest tenth = decile 1); "record" means below or above every earlier year. The Bureau ranks against the same record and uses the same decile words.</li>
+<li>The latest month is the last complete calendar month. SILO revises recent months as late observations arrive, so values can shift slightly from week to week.</li>
+</ul></details>
 <details id="m-history"><summary>History composites</summary><ul>
 <li>Seasonal rainfall from the Bureau of Meteorology's AGCD v1.0.3 (0.05°, sampled every 0.5°; CC BY-NC 4.0), 1950–2024, read from NCI's public THREDDS server; NCI's public copy is a fixed release ending in 2024. Values are the mean percent departure from each region's 1991–2020 seasonal average; tooltips give the share of seasons above the 1991–2020 median.</li>
 <li>Each season is classified by its own values, not by an event definition, so the years differ from the Bureau's lists of El Niño and IOD events. ENSO: that season's RONI against ±0.8 °C (the Bureau's threshold applied to NOAA's index; NOAA's own is ±0.5 °C). IOD: the season's ERSSTv6 DMI against ±0.4 °C, shown for winter, spring and October–December only. October–December uses the October–December RONI, DMI and SAM means, labelled by calendar year. SAM: CPC's index averaged over the season, against ±0.5 (this page's choice; three-month means vary less than single months), from 1979. Single-driver rows use every season with that driver's state, whatever the others were doing.</li>
@@ -1735,7 +1816,7 @@ page = f"""<!doctype html>
 </div>
 </section>
 </main>
-<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, MJO and stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}); NASA (Ozone Watch); ECMWF (SEAS5 Niño plume, CC BY 4.0); Copernicus Climate Change Service (SEAS5 IOD plume, generated using Copernicus Climate Change Service information). Diagrams drawn for this page. Prepared with the help of Claude Opus 5.5 (Anthropic); it may contain mistakes. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a> · <a href="https://github.com/samuelmarcus-cell/aus-climate-drivers">Code</a></span></footer>
+<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, MJO and stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}); NASA (Ozone Watch); ECMWF (SEAS5 Niño plume, CC BY 4.0); Copernicus Climate Change Service (SEAS5 IOD plume, generated using Copernicus Climate Change Service information); SILO, Queensland Government (recent rainfall, from Bureau of Meteorology observations, CC BY 4.0). Diagrams drawn for this page. Prepared with the help of Claude Opus 5.5 (Anthropic); it may contain mistakes. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a> · <a href="https://github.com/samuelmarcus-cell/aus-climate-drivers">Code</a></span></footer>
 <div id="tip" hidden></div>
 <a class="totop" href="#top" hidden>↑ Top</a>
 <script>{TIP_JS}</script>

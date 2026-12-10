@@ -38,6 +38,9 @@ jobs:
         run: python pipeline/outlooks.py dashboard_data cache
       - name: Draw maps (the drivers map uses the values above)
         run: python pipeline/maps.py dashboard_data cache
+      - name: Recent Australian rainfall (SILO, from Bureau observations)
+        continue-on-error: true      # the page shows a note instead if this step fails
+        run: python pipeline/rain_recent.py dashboard_data cache
       - name: Build the page
         run: python site/build_site.py dashboard_data _site
       - name: Commit the updated cache
