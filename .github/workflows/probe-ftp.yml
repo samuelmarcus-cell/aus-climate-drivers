@@ -8,17 +8,11 @@ permissions:
 jobs:
   list:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install -r requirements.txt
       - run: |
-          mkdir -p out cache
-          SILO_FIRST=1985 python pipeline/rain_recent.py out cache
-          python -c "import json;d=json.load(open('out/rain_recent.json'));print(json.dumps({k:d[k] for k in ('last_month','three')}));print(json.dumps(d['regions'],indent=0)[:3000]);print(d['series']['Australia'][-6:])"
-          ls -l cache out/maps
-          python -c "from PIL import Image;im=Image.open('out/maps/rain3_pct.png');im.thumbnail((800,800));im.convert('RGB').save('s.jpg',quality=70)"
-          echo "=== B64"; base64 -w 8000 s.jpg; echo "=== END"
+          UA="Mozilla/5.0 (compatible; aus-climate-drivers header check)"
+          for u in https://www.bom.gov.au/climate/maps/rainfall/ \
+                   "https://www.bom.gov.au/climate/maps/rainfall/?variable=rainfall&map=decile&period=3month&region=nat" \
+                   https://www.bom.gov.au/web03/ncc/www/awap/rainfall/decile/3month/colour/latest.gif \
+                   https://www.bom.gov.au/web03/ncc/www/awap/rainfall/totals/daily/colour/latest.gif; do
+            echo "=== $u"; curl -s -I -A "$UA" --max-time 30 "$u" | grep -iE "^HTTP|x-frame-options|content-security-policy|content-type|last-modified|cross-origin" ; done
