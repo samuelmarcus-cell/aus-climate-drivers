@@ -14,5 +14,6 @@ jobs:
           echo "$J"
           H=$(echo "$J" | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['link']['href'])")
           curl -s --max-time 60 -o c.png "$H"; file c.png
-          (convert c.png -resize 1000x1000 -quality 75 s.jpg || magick c.png -resize 1000x1000 -quality 75 s.jpg) && ls -l s.jpg
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 -c "from PIL import Image;im=Image.open('c.png');im.thumbnail((1000,1000));im.convert('RGB').save('s.jpg',quality=75)"
           echo "=== B64"; base64 -w0 s.jpg; echo
