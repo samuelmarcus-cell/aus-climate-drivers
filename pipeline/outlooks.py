@@ -147,6 +147,30 @@ for q in ("",):   # the default chart is the relative Niño 3.4 plume (checked 9
 
 
 # ---------------------------------------------------------------------------
+# ECMWF SEAS5 Indian Ocean Dipole plume, as published by the Copernicus Climate Change Service (C3S).
+# The same open-charts API serves C3S charts: area=iod gives the DMI (west minus east box) with the
+# two pole boxes below it. Copernicus products are free to reuse with attribution (checked 10 Dec 2026).
+# ---------------------------------------------------------------------------
+C3S_IOD_API = "https://charts.ecmwf.int/opencharts-api/v1/products/c3s_seasonal_plume_ecmf/?area=iod"
+try:
+    j = ecmwf_get(C3S_IOD_API)
+    href = j["data"]["link"]["href"]
+    b = ecmwf_get(href, binary=True)
+    if not b.startswith(b"\x89PNG"):
+        raise ValueError("not a PNG")
+    with open(os.path.join(OUT, "external", "c3s_iod.png"), "wb") as f:
+        f.write(b)
+    out.setdefault("images", {})["c3s_iod"] = {
+        "file": "external/c3s_iod.png", "url": href, "api": C3S_IOD_API,
+        "page": "https://climate.copernicus.eu/charts/packages/c3s_seasonal/products/c3s_seasonal_plume_ecmf?area=iod&type=plume",
+        "licence": "Licence to Use Copernicus Products",
+        "what": "ECMWF SEAS5 Dipole Mode Index plume (C3S): ensemble members, anomalies vs 1993-2016, ERA5 observed"}
+    print("image c3s_iod from", C3S_IOD_API, "->", href)
+except Exception as e:
+    print("C3S IOD plume failed:", e)
+
+
+# ---------------------------------------------------------------------------
 # The Bureau of Meteorology's own monthly SOI (Troup method), from its public anonymous FTP server.
 # The file is an HTML page holding a plain table: year, then 12 monthly values.
 # ---------------------------------------------------------------------------

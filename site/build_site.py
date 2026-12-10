@@ -146,6 +146,7 @@ SRC = {
     "cpcprob": ("NOAA CPC ENSO probabilities", f"{CPC}/products/analysis_monitoring/enso/roni/probabilities/"),
     "cpcstr": ("NOAA CPC strength probabilities", f"{CPC}/products/analysis_monitoring/enso/roni/strengths/"),
     "bomenso": ("Bureau of Meteorology", "https://www.bom.gov.au/climate/enso/"),
+    "c3s": ("Copernicus Climate Change Service seasonal charts (ECMWF SEAS5)", "https://climate.copernicus.eu/charts/packages/c3s_seasonal/products/c3s_seasonal_plume_ecmf?area=iod&type=plume"),
     "cpcmjo": ("NOAA CPC MJO monitoring", f"{CPC}/products/precip/CWlink/MJO/mjo.shtml"),
 }
 
@@ -1518,10 +1519,12 @@ def ss_block():
         '</div></div>\n')
 
 
-def ext(key, alt):
+def ext(key, alt, maxw=None):
+    """An agency chart as published, linked to its full-size file; maxw caps the displayed width in px."""
     m = outl.get("images", {}).get(key)
     wh = png_size(m["file"]) if m else None
-    return (f'<a class="full" href="{esc(m["file"])}" title="Open full size" style="display:block;max-width:{wh[0] if wh else 9999}px">{img(m["file"], alt)}</a>' if m
+    w = min(wh[0], maxw) if wh and maxw else (wh[0] if wh else 9999)
+    return (f'<a class="full" href="{esc(m["file"])}" title="Open full size" style="display:block;max-width:{w}px">{img(m["file"], alt)}</a>' if m
             else '<p class="missing">This chart was not available at the last update.</p>')
 
 
@@ -1575,7 +1578,7 @@ page = f"""<!doctype html>
 
 <section id="now">
 <div class="hero"><div class="hero-text"><p class="kicker">Week to {esc(nice_date(n34["as_of"]))}</p><h1>{esc(head)}</h1>{findings_html}</div>{tiles_html}</div>
-<nav class="contents" aria-label="Contents"><h2 class="c-h">Contents</h2><ol><li><a href="#glance"><span class="num">01</span><b>At a glance</b><span>Every index's latest value and its last 36 months</span></a></li><li><a href="#enso"><span class="num">02</span><b>ENSO</b><span>Weekly index, model plumes, NOAA's outlook, record since 1950</span></a></li><li><a href="#iod"><span class="num">03</span><b>Indian Ocean Dipole</b><span>Weekly Dipole Mode Index</span></a></li><li><a href="#south"><span class="num">04</span><b>SAM and seas</b><span>Southern Annular Mode and the seas around Australia</span></a></li><li><a href="#tropics"><span class="num">05</span><b>MJO and tropics</b><span>MJO track, tropical rainfall and time–longitude charts</span></a></li><li><a href="#strat"><span class="num">06</span><b>Stratosphere</b><span>Polar vortex, wave forcing and the ozone hole</span></a></li><li><a href="#background"><span class="num">07</span><b>Background</b><span>Past seasons, typical impacts, how the drivers work, what keeps SAM going</span></a><span class="c-sub"><a href="#history">Past seasons</a> · <a href="#impacts">Typical impacts</a> · <a href="#bg-enso">How the drivers work</a> · <a href="#samstrat">What keeps SAM going</a></span></li><li><a href="#methods"><span class="num">08</span><b>Methods</b><span>Data, definitions, thresholds and known gaps</span></a></li></ol></nav>
+<nav class="contents" aria-label="Contents"><h2 class="c-h">Contents</h2><ol><li><a href="#glance"><span class="num">01</span><b>At a glance</b><span>Every index's latest value and its last 36 months</span></a></li><li><a href="#enso"><span class="num">02</span><b>ENSO</b><span>Weekly index, model plumes, NOAA's outlook, record since 1950</span></a></li><li><a href="#iod"><span class="num">03</span><b>Indian Ocean Dipole</b><span>Weekly Dipole Mode Index and ECMWF's forecast plume</span></a></li><li><a href="#south"><span class="num">04</span><b>SAM and seas</b><span>Southern Annular Mode and the seas around Australia</span></a></li><li><a href="#tropics"><span class="num">05</span><b>MJO and tropics</b><span>MJO track, tropical rainfall and time–longitude charts</span></a></li><li><a href="#strat"><span class="num">06</span><b>Stratosphere</b><span>Polar vortex, wave forcing and the ozone hole</span></a></li><li><a href="#background"><span class="num">07</span><b>Background</b><span>Past seasons, typical impacts, how the drivers work, what keeps SAM going</span></a><span class="c-sub"><a href="#history">Past seasons</a> · <a href="#impacts">Typical impacts</a> · <a href="#bg-enso">How the drivers work</a> · <a href="#samstrat">What keeps SAM going</a></span></li><li><a href="#methods"><span class="num">08</span><b>Methods</b><span>Data, definitions, thresholds and known gaps</span></a></li></ol></nav>
 <p class="disclaimer">An independent summary built from public data each week. It is not a Bureau of Meteorology or NOAA product, and the states shown here are not official declarations: for those, see the <a href="https://www.bom.gov.au/climate/enso/">Bureau's Climate Driver Update</a>. The code, charts and text were prepared with the help of Claude Opus 5.5, an AI model by Anthropic, and reviewed by the author. It may contain mistakes: check key numbers against the linked sources before you rely on them.</p>
 {stale_html}
 <figure class="map wide"><div class="scrollx">{img("maps/drivers_map.png", "Map from the tropics to Antarctica showing sea surface temperature anomalies, with each climate driver labelled at the region it describes and its latest value", first=True)}</div>
@@ -1603,9 +1606,10 @@ page = f"""<!doctype html>
 </section>
 
 <section id="iod">
-<div class="sh"><h2><span class="num">03</span>Indian Ocean Dipole</h2><p>Weekly Dipole Mode Index. Events usually decay once the monsoon arrives (<a href="https://www.bom.gov.au/climate/iod/">Bureau</a>). <a class="bglink" href="#bg-iod">How the IOD works</a></p>{readout("iod")}</div>
+<div class="sh"><h2><span class="num">03</span>Indian Ocean Dipole</h2><p>Weekly Dipole Mode Index and ECMWF's forecast. Events usually decay once the monsoon arrives (<a href="https://www.bom.gov.au/climate/iod/">Bureau</a>). <a class="bglink" href="#bg-iod">How the IOD works</a></p>{readout("iod")}</div>
 <div class="figs">
 <figure class="w3"><h3>Dipole Mode Index, weekly</h3><div class="scrollx toend">{fig_dmi}</div><figcaption><b>{F()}</b> Last 52 weeks; band ±0.4 °C. {esc(dmiw['note'].split('. ')[0])}. <a class="mlink" href="#m-indices">Method</a> {SRC_("oisst", note=": index computed here")}</figcaption></figure>
+<figure class="w3"><h3>Model forecast (ECMWF SEAS5, via Copernicus)</h3>{ext("c3s_iod", "ECMWF SEAS5 forecast plume of the Dipole Mode Index, with the western and eastern pole boxes below", maxw=760)}<figcaption><b>{F()}</b> Dipole Mode Index (western minus eastern box), one line per ensemble member; dotted, ERA5 observed. Monthly anomalies against 1993–2016, so levels differ a little from the weekly DMI above. Generated using Copernicus Climate Change Service information {dt.date.today().year}. <a class="mlink" href="#m-plumes">Method</a> {SRC_("c3s", note=": chart as published")}</figcaption></figure>
 </div>
 </section>
 
@@ -1679,6 +1683,7 @@ page = f"""<!doctype html>
 <details id="m-plumes"><summary>Model plumes</summary><ul>
 <li><b>NMME.</b> North American Multi-Model Ensemble Niño 3.4 forecasts, each model's ensemble mean, bias-corrected, as published by NOAA CPC. These are traditional anomalies, so they run about 1 °C above the relative index.</li>
 <li><b>ECMWF SEAS5.</b> Relative Niño 3.4, monthly mean anomalies against the ERA5 1991–2020 climatology; each red line is one ensemble member, bias-corrected, and the blue dots are observed values (<a href="https://confluence.ecmwf.int/x/xZQlK">ECMWF's guide to the Niño plumes</a>). ECMWF computes it with its own data and baseline, so it can differ from the indices here by a few tenths of a degree. A new forecast starts on the 1st of each month. Chart © ECMWF, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shown unchanged; fetched from ECMWF's open-charts API, whose default chart is this relative Niño 3.4 plume.</li>
+<li><b>ECMWF SEAS5 IOD (Copernicus).</b> The Copernicus Climate Change Service's chart of ECMWF's contribution to its multi-system seasonal forecast: the Dipole Mode Index (western box 10°N–10°S, 50–70°E minus eastern box 0–10°S, 90–110°E) with each pole below, monthly anomalies against 1993–2016, one line per member, ERA5 dotted. Fetched each week from ECMWF's open-charts API and shown as published under the <a href="https://apps.ecmwf.int/datasets/licences/copernicus/">Licence to Use Copernicus Products</a>. SEAS5 has known low skill in the eastern pole (<a href="https://doi.org/10.5194/gmd-12-1087-2019">Johnson et al. 2019</a>).</li>
 </ul></details>
 <details id="m-outlook"><summary>NOAA's ENSO outlook</summary><ul>
 <li>NOAA CPC's official ENSO probabilities and strength probabilities (RONI-based) are read from <a href="{esc(outl.get('enso_strengths', {}).get('url', '#'))}">CPC's tables</a>. Each band spans one strength category of RONI and is shaded by its chance; the grey band is neutral, ±0.5 °C. Nothing is interpolated between categories.</li>
@@ -1730,7 +1735,7 @@ page = f"""<!doctype html>
 </div>
 </section>
 </main>
-<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, MJO and stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}); NASA (Ozone Watch); ECMWF (SEAS5 Niño plume, CC BY 4.0). Diagrams drawn for this page. Prepared with the help of Claude Opus 5.5 (Anthropic); it may contain mistakes. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a> · <a href="https://github.com/samuelmarcus-cell/aus-climate-drivers">Code</a></span></footer>
+<footer><span>Independent summary; not a Bureau of Meteorology or NOAA product. Sources: NOAA CPC (RONI, ENSO outlook, NMME, relative and traditional Niño 3.4, SOI, SAM, MJO and stratosphere charts); NOAA PSL (ERSSTv6, OISST v2.1, ROMI, GPCP v2.3); Bureau of Meteorology (AGCD via NCI, CC BY-NC 4.0{"; Troup SOI" if has_bomsoi else ""}); NASA (Ozone Watch); ECMWF (SEAS5 Niño plume, CC BY 4.0); Copernicus Climate Change Service (SEAS5 IOD plume, generated using Copernicus Climate Change Service information). Diagrams drawn for this page. Prepared with the help of Claude Opus 5.5 (Anthropic); it may contain mistakes. Type: Public Sans (SIL OFL).</span><span>Built {built} · <a href="data/">Data files</a> · <a href="https://github.com/samuelmarcus-cell/aus-climate-drivers">Code</a></span></footer>
 <div id="tip" hidden></div>
 <a class="totop" href="#top" hidden>↑ Top</a>
 <script>{TIP_JS}</script>
