@@ -10,9 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          UA="Mozilla/5.0 (compatible; aus-climate-drivers header check)"
-          for u in https://www.bom.gov.au/climate/maps/rainfall/ \
-                   "https://www.bom.gov.au/climate/maps/rainfall/?variable=rainfall&map=decile&period=3month&region=nat" \
-                   https://www.bom.gov.au/web03/ncc/www/awap/rainfall/decile/3month/colour/latest.gif \
-                   https://www.bom.gov.au/web03/ncc/www/awap/rainfall/totals/daily/colour/latest.gif; do
-            echo "=== $u"; curl -s -I -A "$UA" --max-time 30 "$u" | grep -iE "^HTTP|x-frame-options|content-security-policy|content-type|last-modified|cross-origin" ; done
+          B=https://www.bom.gov.au/web03/ncc/www/awap
+          for m in decile percent anomaly totals; do for p in daily week month 3month 6month 9month 12month 18month 24month 36month; do
+            u="$B/rainfall/$m/$p/colour/latest.gif"; r=$(curl -s -I --max-time 20 "$u" | grep -iE "^HTTP|last-modified|content-length" | tr -d '\r' | tr '\n' ' '); echo "$m/$p: $r"; done; done
+          for m in maxave/decile minave/decile meanave/decile; do for p in month 3month 12month; do
+            u="$B/temperature/$m/$p/colour/latest.gif"; r=$(curl -s -I --max-time 20 "$u" | grep -iE "^HTTP|last-modified" | tr -d '\r' | tr '\n' ' '); echo "temp $m/$p: $r"; done; done
