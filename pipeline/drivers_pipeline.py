@@ -19,7 +19,6 @@ Sources
   NOAA CPC : RONI and relative Nino3.4 (official ENSO indices), weekly OISST Nino indices, ONI, SOI, AAO (SAM)
   NOAA PSL : ERSSTv6 (monthly IOD/DMI, seas around Australia, tropical mean, relative-index scaling),
              OISST v2.1 daily (weekly IOD and weekly relative Nino3.4), real-time OMI (ROMI, for the MJO),
-             GPCP v2.3 monthly precipitation (SPCZ and ITCZ positions),
              PREC/L 0.5 deg land precipitation, GHCN-CAMS 0.5 deg land air temperature
 """
 import sys, os, re, json, math, datetime as dt, urllib.request
@@ -184,7 +183,6 @@ BOXES = {   # name: (lat south, lat north, lon west, lon east), degrees east 0-3
     "coral": (-25, -10, 147, 160), "tasman": (-45, -30, 150, 165), "nwaus": (-20, -10, 110, 130),
     "seind": (-35, -20, 100, 115),
     "tropics": (-20, 20, 0, 360), "n34": (-5, 5, 190, 240),                       # relative-index pieces
-    "tpi_r1": (25, 45, 140, 215), "tpi_r2": (-10, 10, 170, 270), "tpi_r3": (-50, -15, 150, 200),   # Henley et al. 2015
 }
 la0, la1 = idx_range(elat, -50, 46)
 elat_s = elat[la0:la1 + 1]
@@ -215,26 +213,6 @@ print("relative Nino3.4 vs CPC Rnino34: r = %.3f, mean abs diff = %.2f C" % (
 seas_rows = [{"date": d.strftime("%Y-%m-15"), **{k: rnd(seas[k][d]) for k in seas}} for d in sdates if d.year >= 1979]
 write("seas_monthly", seas_rows, f"{THREDDS}{E} (ERSSTv6 area means, anomalies vs 1991-2020; 'tropics' = 20S-20N mean)")
 
-# Interdecadal Pacific Oscillation, Tripole Index (Henley et al. 2015, doi:10.1007/s00382-015-2525-1):
-# TPI = SSTA(10S-10N, 170E-90W) - 0.5 x [SSTA(25-45N, 140E-145W) + SSTA(50-15S, 150E-160W)].
-# The IPO modulates how strongly ENSO affects Australia (Power et al. 1999, doi:10.1007/s003820050284).
-tpi = A["tpi_r2"] - 0.5 * (A["tpi_r1"] + A["tpi_r3"])
-# Henley et al. low-pass the TPI with a 13-year Chebyshev filter; a centred 13-year running mean is used here
-tpi_lp = tpi.rolling(156, center=True, min_periods=120).mean()
-try:   # compare with NOAA PSL's TPI (ERSSTv5, 1971-2000 base) to check the calculation
-    psl = []
-    for line in get("https://psl.noaa.gov/data/timeseries/IPOTPI/tpi.timeseries.ersstv5.data").splitlines()[1:]:
-        p = line.split()
-        if len(p) == 13 and p[0].isdigit():
-            psl += [(pd.Timestamp(f"{p[0]}-{m:02d}-01"), float(v)) for m, v in enumerate(p[1:], 1) if float(v) > -90]
-    pslser = pd.Series(dict(psl))
-    common = tpi.index.intersection(pslser.index)
-    print("TPI vs NOAA PSL TPI: r = %.3f" % np.corrcoef(tpi[common], pslser[common])[0, 1])
-except Exception as e:
-    print("TPI check skipped:", e)
-tpi_rows = [{"date": d.strftime("%Y-%m-15"), "tpi": rnd(tpi[d]), "tpi_13yr": rnd(tpi_lp[d])} for d in sdates]
-write("ipo_tpi", tpi_rows, f"{THREDDS}{E} (ERSSTv6; Henley et al. 2015 tripole index; anomalies vs 1991-2020; "
-      "tpi_13yr = centred 13-year running mean)")
 
 rn34_rows = [{"date": r["date"], "rnino34": r["rnino34"]} for r in rn34]
 write("rnino34_monthly", rn34_rows, U_RN34 + " (NOAA CPC monthly relative Nino3.4, ERSST)")
@@ -334,11 +312,8 @@ for line in get(U_ROMI).splitlines()[-120:]:
 write("mjo_daily", mjo, U_ROMI + " (last 120 days)")
 
 # ---------------------------------------------------------------------------
-# 8. Australian rainfall: PREC/L 0.5 deg land precipitation (mm/day monthly means)
+# 8. Australian regions (approximations of Bureau of Meteorology regions), used for the AGCD history tables
 # ---------------------------------------------------------------------------
-PR = "precl/0.5deg/precip.mon.mean.0.5x0.5.nc"
-
-
 def region_masks(lat, lon):
     LA, LO = np.meshgrid(lat, lon, indexing="ij")
     return {   # approximations of Bureau of Meteorology regions
@@ -351,81 +326,49 @@ def region_masks(lat, lon):
     }
 
 
-def regional(ds, var, first_year, key):
-    lat, lon, tm = dap_coord(ds, "lat"), dap_coord(ds, "lon"), dap_coord(ds, "time")
-    dates = pd.DatetimeIndex(hours_since_1800(tm))
-    a0, a1 = idx_range(lat, -44, -10.5)
-    b0, b1 = idx_range(lon, 112, 154)
-    gl, gn = lat[a0:a1 + 1], lon[b0:b1 + 1]
-    masks = region_masks(gl, gn)
-    red = lambda g: {n: float(area_mean(np.where(m, g, np.nan), gl)) for n, m in masks.items()}
-    out = cached_series(key, ds, var, dates, int(np.searchsorted(dates, pd.Timestamp(f"{first_year}-01-01"))),
-                        [f"{a0}:{a1}", f"{b0}:{b1}"], red, chunk=60, refresh=REFRESH_MONTHS)
-    return out, list(masks)
+REGION_NAMES = list(region_masks(np.zeros(1), np.zeros(1)))
 
-
-rain_daily_rate, REGION_NAMES = regional(PR, "precip", 1950, "precl_regions")   # mm/day monthly means
-reg_m = {n: rain_daily_rate[n] * rain_daily_rate.index.days_in_month for n in REGION_NAMES}   # mm/month
-
-# recent months: % of 1991-2020 calendar-month mean
-recent = []
-for name, s in reg_m.items():
-    base = s[(s.index.year >= CLIM[0]) & (s.index.year <= CLIM[1])]
-    clim = base.groupby(base.index.month).mean()
-    for d in s.index[-18:]:
-        recent.append({"date": d.strftime("%Y-%m-15"), "region": name, "rain_mm": rnd(s[d], 1),
-                       "anom_pct": rnd(100 * (s[d] / clim[d.month] - 1), 0)})
-write("rain_recent", recent, f"{THREDDS}{PR} (last 18 months; % departure from 1991-2020 monthly mean)")
-
-# ---------------------------------------------------------------------------
-# 8a. Convergence zones from GPCP v2.3 monthly precipitation (2.5 deg, 1979-present)
-#     SPCZ latitude: latitude of maximum rainfall at each longitude, 155E-140W, 0-30S, averaged over
-#     longitude (the line-fit method reviewed by Brown et al. 2020, doi:10.1038/s43017-020-0078-2).
-#     Australian-sector ITCZ / monsoon trough: the same method over 110-150E, 25S-15N (an index made here).
-# ---------------------------------------------------------------------------
-GP = "gpcp/precip.mon.mean.nc"
-gplat, gplon, gptime = dap_coord(GP, "lat"), dap_coord(GP, "lon"), dap_coord(GP, "time")
-gpdates = pd.DatetimeIndex(days_since_1800(gptime))
-c0, c1 = idx_range(gplat, -31, 16)
-d0, d1 = idx_range(gplon, 108, 222)
-gl, gn = gplat[c0:c1 + 1], gplon[d0:d1 + 1]
-
-
-def zone_lat(g, latlo, lathi, lonlo, lonhi):
-    """Latitude of maximum rainfall at each longitude, averaged over the longitudes."""
-    yi = (gl >= latlo) & (gl <= lathi)
-    xi = (gn >= lonlo) & (gn <= lonhi)
-    m, lats = g[yi][:, xi], gl[yi]
-    ok = ~np.all(np.isnan(m), axis=0)
-    return float(np.mean(lats[np.argmax(np.where(np.isnan(m), -1, m), axis=0)][ok])) if ok.any() else np.nan
-
-
-zones = cached_series("gpcp_zones", GP, "precip", gpdates, 0, [f"{c0}:{c1}", f"{d0}:{d1}"],
-                      lambda g: {"spcz": zone_lat(g, -30, 0, 155, 220), "itcz": zone_lat(g, -25, 15, 110, 150)},
-                      chunk=120, refresh=REFRESH_MONTHS)
-spcz, itcz = zones["spcz"], zones["itcz"]
-spcz_a, itcz_a = monthly_anom(spcz), monthly_anom(itcz)
-for yr in (1983, 1998, 2016):   # sanity check: the SPCZ should sit well north of normal in extreme El Niño summers
-    print(f"SPCZ latitude anomaly Jan {yr}: {spcz_a[pd.Timestamp(f'{yr}-01-01')]:+.1f} deg")
-conv_rows = [{"date": d.strftime("%Y-%m-15"), "spcz_lat": rnd(spcz[d], 1), "spcz_anom": rnd(spcz_a[d], 1),
-              "itcz_lat": rnd(itcz[d], 1), "itcz_anom": rnd(itcz_a[d], 1)} for d in zones.index]
-write("convergence_zones", conv_rows, f"{THREDDS}{GP} (latitude in degrees, negative = south; anomaly vs 1991-2020 "
-      "monthly mean, positive = north of normal)")
-
-# ---------------------------------------------------------------------------
-# 8b. Australian temperature: GHCN-CAMS 0.5 deg monthly 2 m air temperature over land (Fan & van den Dool 2008)
-# ---------------------------------------------------------------------------
-GT = "ghcncams/air.mon.mean.nc"
-tair, _ = regional(GT, "air", 1991, "ghcncams_regions")
-temp_recent = []
-for name in REGION_NAMES:
-    s_t = monthly_anom(tair[name])
-    for d in s_t.index[-18:]:
-        temp_recent.append({"date": d.strftime("%Y-%m-15"), "region": name, "anom_c": rnd(s_t[d], 1)})
-write("temp_recent", temp_recent, f"{THREDDS}{GT} (land 2 m air temperature; anomaly from 1991-2020 monthly mean, deg C)")
 
 # seasonal totals; DJF labelled by the year of its January
 SEAS4 = {"DJF": [12, 1, 2], "MAM": [3, 4, 5], "JJA": [6, 7, 8], "SON": [9, 10, 11]}
+# Seasons used for the history composites: the four standard seasons plus October-December, which
+# straddles spring and summer and is a common window for ENSO, IOD and SAM impacts in eastern Australia.
+SEAS_H = {**SEAS4, "OND": [10, 11, 12]}
+
+
+# ---------------------------------------------------------------------------
+# 8c. Bureau of Meteorology AGCD rainfall (v1.0.3, 0.05 degree, on NCI), 1950-2024, for the history tables
+# ---------------------------------------------------------------------------
+# AGCD is the Bureau's official gridded analysis. NCI's public copy is a fixed release that ends in 2024.
+# Licence: CC BY-NC 4.0, Australian Bureau of Meteorology. Sampled every 10th point (0.5 degrees);
+# ocean cells (stored as 0 mm) are masked with the OISST land mask used for the maps.
+AGCD = "https://thredds.nci.org.au/thredds/dodsC/zv2/agcd/v1-0-3/precip/total/r005/01month/agcd_v1_precip_total_r005_monthly_{y}.nc"
+AGCD_LAST = 2024
+agcd_path = os.path.join(CACHE, "agcd_regions.csv")
+agcd = pd.read_csv(agcd_path, index_col=0, parse_dates=True, float_precision="round_trip") if os.path.exists(agcd_path) else None
+need = [y for y in range(1950, AGCD_LAST + 1) if agcd is None or not ((agcd.index.year == y).sum() == 12)]
+if need:
+    u0 = AGCD.format(y=need[0])
+    alat, alon = dap_coord(u0, "lat")[::10], dap_coord(u0, "lon")[::10]
+    lm = np.load(os.path.join(CACHE, "landmask_oisst_0p25.npz")) if os.path.exists(os.path.join(CACHE, "landmask_oisst_0p25.npz")) else None
+    if lm is None:
+        raise RuntimeError("run pipeline/maps.py once first: it writes the land mask AGCD needs")
+    yi = np.clip(np.searchsorted(lm["lat"], alat), 1, len(lm["lat"]) - 1)
+    xi = np.clip(np.searchsorted(lm["lon"], alon), 1, len(lm["lon"]) - 1)
+    L = lm["land"]
+    is_land = (L[yi - 1][:, xi - 1].astype(int) + L[yi][:, xi].astype(int) + L[yi - 1][:, xi].astype(int) + L[yi][:, xi - 1].astype(int)) >= 2
+    masks = region_masks(alat, alon)
+    rows = {}
+    for y in need:
+        g = dap_grid(AGCD.format(y=y), "precip", ["0:11", "0:10:690", "0:10:885"])
+        for k in range(12):
+            f = np.where(is_land, g[k], np.nan)
+            rows[pd.Timestamp(f"{y}-{k + 1:02d}-01")] = {n: float(area_mean(np.where(m, f, np.nan), alat)) for n, m in masks.items()}
+    new = pd.DataFrame.from_dict(rows, orient="index")
+    agcd = pd.concat([agcd, new]) if agcd is not None else new
+    agcd = agcd[~agcd.index.duplicated(keep="last")].sort_index()
+    agcd.to_csv(agcd_path)
+print(f"  agcd_regions: {len(need)} year(s) downloaded, {len(agcd)} months in cache")
 
 
 def seasonal(series, how="sum"):
@@ -437,10 +380,24 @@ def seasonal(series, how="sum"):
     return out[g.count() == 3]                          # complete seasons only
 
 
-rain_sea = {n: seasonal(s) for n, s in reg_m.items()}
-oni_sea = roni_df[roni_df.season.isin(SEAS4)].set_index(["season", "year"])["roni"]   # ENSO state from RONI
-dmi_sea = seasonal(dmi, "mean")
-sam_sea = seasonal(sam_s, "mean")
+def window(series, months, label, how="sum"):
+    """One three-month window that does not wrap the year end (e.g. OND), labelled by its calendar year."""
+    w = series[series.index.month.isin(months)]
+    g = w.groupby(w.index.year)
+    out = g.sum() if how == "sum" else g.mean()
+    out = out[g.count() == len(months)]                 # complete windows only
+    out.index = pd.MultiIndex.from_product([[label], out.index])
+    return out
+
+
+def seasonal_h(series, how="sum"):
+    return pd.concat([seasonal(series, how), window(series, SEAS_H["OND"], "OND", how)]).sort_index()
+
+
+rain_sea = {n: seasonal_h(agcd[n]) for n in REGION_NAMES}         # history: Bureau AGCD, 1950-2024
+oni_sea = roni_df[roni_df.season.isin(SEAS_H)].set_index(["season", "year"])["roni"]  # ENSO state from RONI
+dmi_sea = seasonal_h(dmi, "mean")
+sam_sea = seasonal_h(sam_s, "mean")
 
 
 def cls(v, thr, pos_lab, neg_lab):
@@ -462,28 +419,30 @@ comp = []
 CLASSES = {"ENSO": ["El Niño", "Neutral", "La Niña"], "IOD": ["Positive IOD", "Neutral", "Negative IOD"],
            "SAM": ["Positive SAM", "Neutral", "Negative SAM"]}
 for name, rs in rain_sea.items():
-    for sea in SEAS4:
+    for sea in SEAS_H:
         r = rs.xs(sea, level=0)
         base = r[(r.index >= CLIM[0]) & (r.index <= CLIM[1])]
         mean, med = base.mean(), base.median()
         for pair in [("ENSO", "IOD"), ("ENSO", "SAM")]:
-            if pair[1] == "IOD" and sea not in ("JJA", "SON"):
+            if pair[1] == "IOD" and sea not in ("JJA", "SON", "OND"):
                 continue                                    # the IOD is weak or absent outside winter-spring
             for a in CLASSES[pair[0]] + ["Any"]:
                 for b in CLASSES[pair[1]] + ["Any"]:
-                    yrs = [y for y in r.index if states[(sea, y)][pair[0]] is not None
-                           and states[(sea, y)][pair[1]] is not None
-                           and (a == "Any" or states[(sea, y)][pair[0]] == a)
+                    # "Any" means that driver is not used, so a year needs no value for it: ENSO-only
+                    # composites then run from 1950 even when paired with SAM (which starts in 1979)
+                    yrs = [y for y in r.index
+                           if (a == "Any" and states[(sea, y)][pair[0]] is not None or states[(sea, y)][pair[0]] == a)
                            and (b == "Any" or states[(sea, y)][pair[1]] == b)]
                     v = r[yrs]
                     comp.append({"key": f"{name}|{sea}|{pair[1]}|{a}|{b}", "region": name, "season": sea,
                                  "pairing": f"ENSO × {pair[1]}", "enso": a, "other": b, "n": len(yrs),
                                  "anom_pct": rnd(100 * (v.mean() / mean - 1), 0) if len(yrs) else None,
                                  "above_median_pct": rnd(100 * (v > med).mean(), 0) if len(yrs) else None,
+                                 "first": int(min(yrs)) if yrs else None, "last": int(max(yrs)) if yrs else None,
                                  "years": ", ".join(str(y) for y in yrs)})
 first_yr = {"IOD": int(min(y for (s, y) in states)), "SAM": 1979}
 write("rain_composites", comp,
-      f"{THREDDS}{PR} seasonal totals, classified by {U_RONI} (ENSO, ±{T_ENSO}), ERSSTv6 DMI (±{T_IOD} °C) "
+      f"Bureau of Meteorology AGCD v1.0.3 ({AGCD}, CC BY-NC 4.0), seasonal totals 1950-{AGCD_LAST}, classified by {U_RONI} (ENSO, ±{T_ENSO}), ERSSTv6 DMI (±{T_IOD} °C) "
       f"and {U_AAO} (SAM, ±{T_SAM}); rainfall % departure from the 1991-2020 seasonal mean; "
       f"'above median' = share of the years whose total beat the 1991-2020 median")
 
@@ -540,7 +499,7 @@ add("IOD", "DMI monthly", dm_["date"], dm_["dmi"], "°C", cls(dm_["dmi"], T_IOD,
 sm_ = sam[-1]
 add("SAM", "SAM / AAO, monthly mean", sm_["date"], sm_["sam"], "std", cls(sm_["sam"], 1.0, "Positive SAM", "Negative SAM"),
     sam[-4]["sam"], "3 months", "NOAA CPC",
-    "A monthly mean. SAM swings over 1–3 weeks, so the daily index (BoM) can already differ")
+    "A monthly mean. SAM varies over days to weeks, so the Bureau's daily index can already differ")
 mj = mjo[-1]
 add("MJO", f"MJO phase {mj['phase']}", mj["date"], mj["amp"], "amplitude",
     f"Phase {mj['phase']}" + (" (active)" if mj["amp"] >= 1 else " (weak)"), mjo[-8]["amp"], "7 days",
@@ -550,18 +509,6 @@ for k, lab in [("coral", "Coral Sea SST"), ("tasman", "Tasman Sea SST"), ("nwaus
     r2, _ = last(seas_rows, k)
     add("Seas", lab, r2["date"], r2[k], "°C anomaly", "Near normal" if abs(r2[k]) < 0.25 else "Warmer than normal" if r2[k] > 0 else "Cooler than normal",
         seas_rows[-4][k], "3 months", "NOAA PSL ERSSTv6 (computed here)")
-tp_, tpv = last(tpi_rows, "tpi")
-tl_, _ = last(tpi_rows, "tpi_13yr")
-add("IPO", "IPO tripole index (12-month mean)", tp_["date"], float(np.nanmean([r["tpi"] for r in tpv[-12:]])), "°C",
-    "Positive (warm) phase" if tl_["tpi_13yr"] > 0 else "Negative (cool) phase", None, "", "NOAA PSL ERSSTv6 (computed here)",
-    f"13-year mean {tl_['tpi_13yr']:+.2f} °C to {tl_['date'][:4]}. ENSO's effect on Australia has been weaker in warm IPO phases")
-cz = [r for r in conv_rows if r["spcz_lat"] is not None]
-add("SPCZ", "SPCZ latitude (155°E–140°W)", cz[-1]["date"], cz[-1]["spcz_anom"], "° lat anomaly",
-    "North of normal" if cz[-1]["spcz_anom"] > 0 else "South of normal", cz[-4]["spcz_anom"], "3 months", "NOAA PSL GPCP v2.3 (computed here)",
-    f"Mean latitude {cz[-1]['spcz_lat']:.1f}°. El Niño shifts it north-east; extreme events can make it zonal")
-add("ITCZ", "ITCZ / monsoon trough latitude (110–150°E)", cz[-1]["date"], cz[-1]["itcz_anom"], "° lat anomaly",
-    "North of normal" if cz[-1]["itcz_anom"] > 0 else "South of normal", cz[-4]["itcz_anom"], "3 months", "NOAA PSL GPCP v2.3 (computed here)",
-    f"Mean latitude {cz[-1]['itcz_lat']:.1f}°. In the wet season this is the monsoon trough over northern Australia")
 write("status", status, "Latest rows of the other datasets in this pipeline")
 
 # ENSO event peaks by RONI: each season belongs to the event year starting in June

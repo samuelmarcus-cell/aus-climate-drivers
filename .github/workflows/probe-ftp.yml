@@ -8,8 +8,17 @@ permissions:
 jobs:
   list:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
       - run: |
-          F=ftp://ftp.bom.gov.au/anon/home/ncc/www
-          for p in change/Rgrids/ awa/rainfall/ climatology/rainfall/ awa/; do echo "=== $p"; curl -s --max-time 120 "$F/$p" | sort -k6,8 | tail -12; done
-          echo "=== awa newer"; curl -s --max-time 60 "$F/awa/all_awa_files_newer90days.txt" | head -40
+          mkdir -p out cache
+          SILO_FIRST=1985 python pipeline/rain_recent.py out cache
+          python -c "import json;d=json.load(open('out/rain_recent.json'));print(json.dumps({k:d[k] for k in ('last_month','three')}));print(json.dumps(d['regions'],indent=0)[:3000]);print(d['series']['Australia'][-6:])"
+          ls -l cache out/maps
+          python -c "from PIL import Image;im=Image.open('out/maps/rain3_pct.png');im.thumbnail((800,800));im.convert('RGB').save('s.jpg',quality=70)"
+          echo "=== B64"; base64 -w 8000 s.jpg; echo "=== END"

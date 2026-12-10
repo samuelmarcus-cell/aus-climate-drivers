@@ -6,14 +6,9 @@ Maps for the climate drivers page, drawn from NOAA gridded data.
 Writes PNG maps to dashboard_data/maps/ and their dates and labels to
 dashboard_data/maps.json:
 
-  sst_indopacific.png   7-day mean SST anomaly, Indian and Pacific Oceans (NOAA OISST v2.1),
-                        with the Niño 3.4 box, the two IOD poles and the Tasman and Coral Sea boxes
-  rain_aus_1m.png       Australian rainfall, percent of the 1991-2020 mean, latest month (NOAA PREC/L)
-  rain_aus_3m.png       the same for the latest three months
-  temp_aus_1m.png       Australian mean air temperature anomaly, latest month (NOAA GHCN-CAMS)
-  temp_aus_3m.png       the same for the latest three months
-  convergence.png       GPCP rainfall anomaly for the latest month with the SPCZ and ITCZ
-                        positions (latitude of maximum rainfall) against their 1991-2020 positions
+  drivers_map.png       every driver at a glance: 7-day mean SST anomaly (NOAA OISST v2.1) from the
+                        tropics to Antarctica, with each driver labelled where it acts and its latest value
+  convergence.png       GPCP rainfall anomaly over the tropical western Pacific, latest month
 
 Coastlines are traced from OISST's own land mask (0.25 degrees), so no map library is needed:
 matplotlib draws everything on a plain latitude-longitude grid.
@@ -28,7 +23,7 @@ from matplotlib.colors import BoundaryNorm, ListedColormap
 import cmocean
 from scipy.ndimage import zoom
 
-from dap import dap_coord, dap_grid, idx_range, days_since_1800, hours_since_1800
+from dap import dap_coord, dap_grid, idx_range, days_since_1800
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "dashboard_data"
 CACHE = sys.argv[2] if len(sys.argv) > 2 else "cache"
@@ -48,8 +43,13 @@ meta = {}
 
 
 def save(fig, name):
-    fig.savefig(os.path.join(OUT, "maps", f"{name}.png"), dpi=170, bbox_inches="tight", pad_inches=0.04)
+    path = os.path.join(OUT, "maps", f"{name}.png")
+    fig.savefig(path, dpi=170, bbox_inches="tight", pad_inches=0.04)
     plt.close(fig)
+    # The maps use a dozen data colours plus anti-aliased text, so a 256-colour palette looks the same
+    # and makes the file a fraction of the size.
+    from PIL import Image
+    Image.open(path).convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(path, optimize=True)
     print("  map", name)
 
 
@@ -79,12 +79,12 @@ def frame(ax, lon0, lon1, lat0, lat1, dlon, dlat):
 # ---------------------------------------------------------------------------
 OL = "noaa.oisst.v2.highres/sst.day.mean.ltm.1991-2020.nc"
 mask_path = os.path.join(CACHE, "landmask_oisst_0p25.npz")
-if os.path.exists(mask_path):
-    m = np.load(mask_path)
+m = np.load(mask_path) if os.path.exists(mask_path) else None
+if m is not None and m["lat"].min() < -74:
     mlat, mlon, land = m["lat"], m["lon"], m["land"]
-else:
+else:                                               # (re)build: the drivers map reaches the Antarctic coast
     mlat, mlon = dap_coord(OL, "lat"), dap_coord(OL, "lon")
-    a0, a1 = idx_range(mlat, -50, 35)
+    a0, a1 = idx_range(mlat, -78, 35)
     g = dap_grid(OL, "sst", ["0:0", f"{a0}:{a1}", f"0:{len(mlon) - 1}"])[0]
     mlat, land = mlat[a0:a1 + 1], np.isnan(g)
     np.savez_compressed(mask_path, lat=mlat, lon=mlon, land=land)
@@ -125,7 +125,7 @@ except Exception:                                   # early January: this year's
     otime = dap_coord(O, "time")
 odates = days_since_1800(otime)
 olat, olon = dap_coord(O, "lat"), dap_coord(O, "lon")
-b0, b1 = idx_range(olat, -45, 32)
+b0, b1 = idx_range(olat, -74, 32)
 c0, c1 = idx_range(olon, 28, 292)
 t1 = len(otime) - 1
 t0 = max(0, t1 - 6)
@@ -154,141 +154,139 @@ def box_anom(b):
 levels = np.arange(-3, 3.01, 0.5)
 cmap = cmocean.cm.balance
 norm = BoundaryNorm(levels, cmap.N, extend="both")
-fig, ax = plt.subplots(figsize=(11, 3.9))
+box_vals = {name: round(box_anom(b), 2) for name, b in BOXES.items()}
+
+# ---- Drivers at a glance: every driver drawn where it acts, labelled with this week's indicator ----
+# Values come from the pipeline's outputs (status.json, outlooks.json, mjo_daily.json in the same folder),
+# so this step runs after drivers_pipeline.py and outlooks.py.
+def jload(name):
+    path = os.path.join(OUT, name)
+    return json.load(open(path)) if os.path.exists(path) else {}
+
+
+ST = {r["index"]: r for r in jload("status.json").get("rows", [])}
+OUTL = jload("outlooks.json")
+MJO = jload("mjo_daily.json").get("rows", [])
+WARM_T, COOL_T = "#9A2E1C", "#1F4E8C"
+
+
+def colour(state):
+    if any(w in state for w in ("El Niño", "Positive", "Warmer", "warm", "Above positive")):
+        return WARM_T
+    if any(w in state for w in ("La Niña", "Negative", "Cooler", "cool", "Below negative")):
+        return COOL_T
+    return INK
+
+
+def sgn(v, nd=2):
+    return ("+" if v > 0 else "−" if v < 0 else "") + f"{abs(v):.{nd}f}"
+
+
+def mon(iso):
+    return dt.date.fromisoformat(iso[:10]).strftime("%b")
+
+
+def label(ax, x, y, title, lines, col, target=None, ha="left"):
+    """A driver label: bold name, then value lines in the state's colour; optional leader line to target."""
+    txt = ax.text(x, y, title, fontsize=8.5, fontweight=600, color=INK, ha=ha, va="bottom", zorder=8,
+                  bbox=dict(boxstyle="square,pad=0.3", fc="white", ec="none", alpha=0.9))
+    ax.text(x, y - 0.6, "\n".join(lines), fontsize=7.5, color=col, ha=ha, va="top", zorder=8, linespacing=1.35,
+            bbox=dict(boxstyle="square,pad=0.3", fc="white", ec="none", alpha=0.9))
+    if target:
+        ax.annotate("", xy=target, xytext=(x + (2 if ha == "left" else -2), y), zorder=7,
+                    arrowprops=dict(arrowstyle="-", color=INK, lw=0.6, shrinkA=0, shrinkB=0))
+
+
+fig, ax = plt.subplots(figsize=(12, 5.6))
 pc = ax.pcolormesh(slon, slat, ssta, cmap=cmap, norm=norm, shading="nearest", zorder=1, rasterized=True)
-coast(ax, 30, 290, -42, 30)
-frame(ax, 30, 290, -42, 30, 30, 10)
-box_vals = {}
+coast(ax, 30, 290, -70, 30)
+frame(ax, 30, 290, -70, 30, 30, 15)
 for name, (la0, la1, lo0, lo1) in BOXES.items():
-    v = box_anom((la0, la1, lo0, lo1))
-    box_vals[name] = round(v, 2)
-    ax.add_patch(plt.Rectangle((lo0, la0), lo1 - lo0, la1 - la0, fill=False, ec=INK, lw=0.9, zorder=4))
-    below = name == "IOD east"
-    right = name == "Tasman"
-    ax.text(lo1 + 1.2 if right else lo0 + 0.6, (la0 + la1) / 2 if right else (la0 - 1.2) if below else (la1 + 0.8),
-            f"{name} {v:+.1f}°C", fontsize=7.5, color=INK, va="center" if right else "top" if below else "bottom",
-            ha="left", zorder=5,
-            bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none", alpha=0.85))
-cb = fig.colorbar(pc, ax=ax, orientation="horizontal", fraction=0.05, pad=0.1, aspect=50, shrink=0.5,
+    ax.add_patch(plt.Rectangle((lo0, la0), lo1 - lo0, la1 - la0, fill=False, ec=INK, lw=1.0, zorder=4))
+
+# ENSO
+n34 = ST.get("Relative Niño 3.4, weekly")
+roni = next((r for k, r in ST.items() if k.startswith("RONI")), None)
+if n34:
+    label(ax, 190, 17, "ENSO", [f"Relative Niño 3.4 {sgn(n34['value'])} °C, week to {dt.date.fromisoformat(n34['as_of']):%-d %b}",
+                               f"{n34['state'].replace(' levels', '')}" + (f"; RONI {sgn(roni['value'])} °C ({roni['index'][6:9]})" if roni else "")],
+          colour(n34["state"]), target=(215, 5))
+# SOI: Darwin to Tahiti
+bsoi = (OUTL.get("bom_soi") or {}).get("rows", [])
+soi_txt = (f"SOI {sgn(bsoi[-1]['soi'], 1)} (Bureau, {mon(bsoi[-1]['date'])})", "El Niño-like" if bsoi[-1]["soi"] <= -7 else "La Niña-like" if bsoi[-1]["soi"] >= 7 else "Neutral") if bsoi else None
+if not soi_txt and "SOI (standardised)" in ST:
+    r = ST["SOI (standardised)"]
+    soi_txt = (f"SOI {sgn(r['value'], 1)} std (CPC, {mon(r['as_of'])})", r["state"])
+ax.plot([130.85, 210.43], [-12.46, -17.55], color=INK, lw=0.8, ls=(0, (2, 2)), zorder=5)
+ax.plot([130.85, 210.43], [-12.46, -17.55], "o", ms=3.5, color=INK, zorder=6)
+ax.text(131.5, -14.2, "Darwin", fontsize=7, color=INK, va="top", zorder=6)
+ax.text(209.5, -19.2, "Tahiti", fontsize=7, color=INK, va="top", ha="right", zorder=6)
+if soi_txt:
+    label(ax, 214, -21, "Southern Oscillation", list(soi_txt), colour(soi_txt[1]), target=(210.43, -17.55))
+# IOD
+dmi = ST.get("DMI weekly")
+dmim = ST.get("DMI monthly")
+if dmi:
+    label(ax, 36, 25, "Indian Ocean Dipole", [f"DMI {sgn(dmi['value'])} °C, week to {dt.date.fromisoformat(dmi['as_of']):%-d %b}",
+                                              (dmi["state"] + (f"; {mon(dmim['as_of'])} {sgn(dmim['value'])} °C" if dmim else ""))],
+          colour(dmi["state"]), target=(56, 10))
+    ax.annotate("", xy=(100, 0), xytext=(84, 25 - 0.6), zorder=7, arrowprops=dict(arrowstyle="-", color=INK, lw=0.6))
+# MJO: convection marker at the current phase's longitude, moving east
+if MJO:
+    lon_of = {1: 35, 2: 70, 3: 90, 4: 115, 5: 130, 6: 150, 7: 165, 8: 200}
+    ph, amp = MJO[-1]["phase"], MJO[-1]["amp"]
+    x0 = lon_of.get(ph, 120)
+    from matplotlib.patches import Ellipse
+    ax.add_patch(Ellipse((x0, 0), 26, 12, fc="white", ec=INK, lw=0.9, alpha=0.55 if amp >= 1 else 0.3,
+                         ls="-" if amp >= 1 else (0, (3, 2)), zorder=5))
+    ax.annotate("", xy=(x0 + 20, 0), xytext=(x0 + 9, 0), zorder=6, arrowprops=dict(arrowstyle="-|>", color=INK, lw=1.0))
+    label(ax, 116, 24, "Madden–Julian Oscillation", [f"Phase {ph}, {'active' if amp >= 1 else 'weak'} (amplitude {amp:.2f})",
+                                                         f"to {dt.date.fromisoformat(MJO[-1]['date']):%-d %b}; moves east"], INK, target=(x0 - 6, 5))
+# Seas around Australia (monthly ERSSTv6 box means)
+SEAS = {"Coral Sea SST": ("Coral", 160.8, -17.5, "left"), "Tasman Sea SST": ("Tasman", 165.8, -37.5, "left"),
+        "NW Australian seas SST": ("NW seas", 109, -14, "right"), "SE Indian Ocean SST": ("SE Indian", 107.5, -37.5, "center")}
+SEABOX = {"NW seas": (-20, -10, 110, 130), "SE Indian": (-35, -20, 100, 115)}
+for name, (la0, la1, lo0, lo1) in SEABOX.items():
+    ax.add_patch(plt.Rectangle((lo0, la0), lo1 - lo0, la1 - la0, fill=False, ec=INK, lw=0.8, ls=(0, (3, 2)), zorder=4))
+for key, (short, x, y, ha) in SEAS.items():
+    r = ST.get(key)
+    if r:
+        ax.text(x, y, f"{short} {sgn(r['value'])} °C ({mon(r['as_of'])})", fontsize=7.5, color=colour(r["state"]), ha=ha, va="center", zorder=8,
+                bbox=dict(boxstyle="square,pad=0.25", fc="white", ec="none", alpha=0.9))
+# SAM: westerly belt, drawn further south when SAM is positive (position schematic, sign from the index)
+sam = ST.get("SAM / AAO, monthly mean")
+if sam:
+    yb = -50 - 4 * max(-1.5, min(1.5, sam["value"]))
+    for x in range(40, 290, 28):
+        ax.annotate("", xy=(x + 20, yb), xytext=(x, yb), zorder=6,
+                    arrowprops=dict(arrowstyle="-|>,head_width=0.35,head_length=0.6", color="#3B4148", lw=2.2, alpha=0.75))
+    label(ax, 34, -36, "Southern Annular Mode", [f"{sgn(sam['value'])} ({mon(sam['as_of'])} mean)",
+                                                ("positive: westerlies held south" if sam["value"] >= 1 else "negative: westerlies further north"
+                                                 if sam["value"] <= -1 else "neutral (threshold ±1)")],
+          colour(sam["state"]),
+          target=(48, yb + 1))
+# Polar vortex (stratosphere)
+vx = OUTL.get("vortex_u60_10", {}).get("rows", [])
+obs = [r for r in vx if r["u"] is not None and not r["fcst"]]
+if obs:
+    o = obs[-1]
+    st = ("easterly: final warming at 10 hPa" if o["u"] < 0 else "strong" if o["u"] > o["p90"] else "weak" if o["u"] < o["p10"] else "near normal")
+    label(ax, 196, -58.5, "Stratospheric polar vortex", [f"60°S, 10 hPa wind {sgn(o['u'], 1)} m/s ({dt.date.fromisoformat(o['date']):%-d %b})",
+                                                       f"{st}; normal {sgn(o['mean'], 1)} m/s"],
+          COOL_T if o["u"] < o["p10"] else WARM_T if o["u"] > o["p90"] else INK)
+
+cb = fig.colorbar(pc, ax=ax, orientation="horizontal", fraction=0.04, pad=0.08, aspect=50, shrink=0.45,
                   ticks=levels[::2], anchor=(1.0, 0.5))
 cb.outline.set_linewidth(0.4)
 cb.ax.tick_params(labelsize=7, length=2)
-cb.set_label("Sea surface temperature anomaly, °C (1991–2020 base)", fontsize=7.5, color=INK2)
-save(fig, "sst_indopacific")
+cb.set_label(f"Sea surface temperature anomaly, {week_start:%-d}–{week_end:%-d %b %Y}, °C (1991–2020 base)", fontsize=7.5, color=INK2)
+save(fig, "drivers_map")
 meta["sst"] = {"start": week_start.isoformat(), "end": week_end.isoformat(), "boxes": box_vals,
                "source": "NOAA OISST v2.1, anomaly against the 1991–2020 daily mean"}
 
 
 # ---------------------------------------------------------------------------
-# 2. Australian rainfall, percent of the 1991-2020 mean (NOAA PREC/L 0.5 degree)
-# ---------------------------------------------------------------------------
-AUS = (111, 155, -44.5, -9.5)
-
-
-def aus_axes(title):
-    fig, ax = plt.subplots(figsize=(5.2, 4.6))
-    ax.set_title(title, loc="left", fontsize=9, fontweight=600, color=INK, pad=6)
-    return fig, ax
-
-
-PR, PRL = "precl/0.5deg/precip.mon.mean.0.5x0.5.nc", "precl/0.5deg/precip.mon.ltm.0.5x0.5.1991-2020.nc"
-plat, plon = dap_coord(PR, "lat"), dap_coord(PR, "lon")
-ptime = hours_since_1800(dap_coord(PR, "time"))
-p0, p1 = idx_range(plat, AUS[2], AUS[3])
-q0, q1 = idx_range(plon, AUS[0], AUS[1])
-nt = len(ptime)
-prec = dap_grid(PR, "precip", [f"{nt - 3}:{nt - 1}", f"{p0}:{p1}", f"{q0}:{q1}"])          # mm/day
-pltm = dap_grid(PRL, "precip", ["0:11", f"{p0}:{p1}", f"{q0}:{q1}"])
-rlat, rlon = plat[p0:p1 + 1], plon[q0:q1 + 1]
-pm = [d.month for d in ptime[nt - 3:]]
-days = [((dt.date(d.year + d.month // 12, d.month % 12 + 1, 1)) - dt.date(d.year, d.month, 1)).days for d in ptime[nt - 3:]]
-tot = sum(prec[k] * days[k] for k in range(3))
-norm_tot = sum(pltm[pm[k] - 1] * days[k] for k in range(3))
-pct3 = 100 * tot / norm_tot
-pct1 = 100 * prec[2] / pltm[pm[2] - 1]
-dry1 = pltm[pm[2] - 1] * days[2] < 5                  # normal total under 5 mm: percent not meaningful
-dry3 = norm_tot < 15
-
-rain_levels = [0, 20, 40, 60, 80, 90, 110, 125, 150, 200, 300, 400]
-rain_cmap = ListedColormap(plt.get_cmap("BrBG")(np.linspace(0.04, 0.96, len(rain_levels) - 1)))
-rain_cmap.set_over("#00332E")
-rain_norm = BoundaryNorm(rain_levels, rain_cmap.N)
-
-
-def rain_map(pct, dry, title, name):
-    fig, ax = aus_axes(title)
-    sea = ~land_on(rlat, rlon)
-    pc = ax.pcolormesh(rlon, rlat, np.where(dry | sea, np.nan, pct), cmap=rain_cmap, norm=rain_norm, shading="nearest",
-                       zorder=1, rasterized=True)
-    ax.contourf(rlon, rlat, np.where(dry & ~sea & ~np.isnan(pct), 1.0, 0.0), levels=[0.5, 1.5], colors="none",
-                hatches=["/////"], zorder=1.5)
-    coast(ax, *AUS, fill=False)
-    frame(ax, *AUS, 10, 10)
-    ax.set_facecolor("white")
-    cb = fig.colorbar(pc, ax=ax, orientation="horizontal", fraction=0.05, pad=0.08, aspect=40,
-                      ticks=rain_levels[:-1], extend="max")
-    cb.outline.set_linewidth(0.4)
-    cb.ax.tick_params(labelsize=6.5, length=2)
-    cb.set_label("Percent of 1991–2020 mean (hatched: normal total under 5 mm a month, too dry to compare)", fontsize=7, color=INK2)
-    save(fig, name)
-
-
-m1 = ptime[nt - 1]
-m3 = ptime[nt - 3]
-rain_map(pct1, dry1, f"Rainfall, {m1:%B %Y}", "rain_aus_1m")
-rain_map(pct3, dry3, f"Rainfall, {m3:%B}–{m1:%B %Y}", "rain_aus_3m")
-meta["rain"] = {"month": m1.strftime("%Y-%m"), "first_of_3": m3.strftime("%Y-%m"),
-                "source": "NOAA PREC/L 0.5°, percent of the 1991–2020 mean"}
-
-
-# ---------------------------------------------------------------------------
-# 3. Australian mean temperature anomaly (NOAA GHCN-CAMS 0.5 degree); 1991-2020 climatology cached
-# ---------------------------------------------------------------------------
-GT = "ghcncams/air.mon.mean.nc"
-glat, glon = dap_coord(GT, "lat"), dap_coord(GT, "lon")
-gtime = hours_since_1800(dap_coord(GT, "time"))
-g0, g1 = idx_range(glat, AUS[2], AUS[3])
-h0, h1 = idx_range(glon, AUS[0], AUS[1])
-clim_path = os.path.join(CACHE, "ghcncams_aus_clim_1991_2020.npz")
-if os.path.exists(clim_path):
-    tclim = np.load(clim_path)["clim"]
-else:
-    i0 = next(i for i, d in enumerate(gtime) if d.year == 1991)
-    parts = [dap_grid(GT, "air", [f"{s}:{min(s + 59, i0 + 359)}", f"{g0}:{g1}", f"{h0}:{h1}"]) for s in range(i0, i0 + 360, 60)]
-    allm = np.concatenate(parts)
-    tclim = np.stack([np.nanmean(allm[k::12], axis=0) for k in range(12)])     # starts in January
-    np.savez_compressed(clim_path, clim=tclim)
-ng = len(gtime)
-tair = dap_grid(GT, "air", [f"{ng - 3}:{ng - 1}", f"{g0}:{g1}", f"{h0}:{h1}"])
-tm = [d.month for d in gtime[ng - 3:]]
-tan = np.stack([tair[k] - tclim[tm[k] - 1] for k in range(3)])
-tlat, tlon = glat[g0:g1 + 1], glon[h0:h1 + 1]
-t_levels = np.arange(-3, 3.01, 0.5)
-t_norm = BoundaryNorm(t_levels, cmocean.cm.balance.N, extend="both")
-
-
-def temp_map(an, title, name):
-    fig, ax = aus_axes(title)
-    an = np.where(land_on(tlat, tlon), an, np.nan)
-    pc = ax.pcolormesh(tlon, tlat, an, cmap=cmocean.cm.balance, norm=t_norm, shading="nearest", zorder=1, rasterized=True)
-    coast(ax, *AUS, fill=False)
-    frame(ax, *AUS, 10, 10)
-    cb = fig.colorbar(pc, ax=ax, orientation="horizontal", fraction=0.05, pad=0.08, aspect=40, ticks=t_levels[::2])
-    cb.outline.set_linewidth(0.4)
-    cb.ax.tick_params(labelsize=6.5, length=2)
-    cb.set_label("Mean air temperature anomaly, °C (1991–2020 base)", fontsize=7, color=INK2)
-    save(fig, name)
-
-
-tm1, tm3 = gtime[ng - 1], gtime[ng - 3]
-temp_map(tan[2], f"Temperature, {tm1:%B %Y}", "temp_aus_1m")
-temp_map(np.nanmean(tan, axis=0), f"Temperature, {tm3:%B}–{tm1:%B %Y}", "temp_aus_3m")
-meta["temp"] = {"month": tm1.strftime("%Y-%m"), "first_of_3": tm3.strftime("%Y-%m"),
-                "source": "NOAA GHCN-CAMS 0.5°, anomaly against the 1991–2020 monthly mean (computed here)"}
-
-
-# ---------------------------------------------------------------------------
-# 4. Convergence zones: GPCP rainfall anomaly and the latitude of maximum rainfall at each longitude
+# 2. Tropical rainfall: GPCP rainfall anomaly over the Maritime Continent and western Pacific
 # ---------------------------------------------------------------------------
 GP, GPL = "gpcp/precip.mon.mean.nc", "gpcp/precip.mon.ltm.1991-2020.nc"
 klat, klon = dap_coord(GP, "lat"), dap_coord(GP, "lon")
@@ -302,16 +300,6 @@ gl = dap_grid(GPL, "precip", [f"{mo - 1}:{mo - 1}", f"{k0}:{k1}", f"{l0}:{l1}"])
 zlat, zlon = klat[k0:k1 + 1], klon[l0:l1 + 1]
 
 
-def max_lat(field, la0, la1, lo0, lo1):
-    yi = (zlat >= la0) & (zlat <= la1)
-    xs = [x for x in zlon if lo0 <= x <= lo1]
-    ys = []
-    for x in xs:
-        col = field[yi, list(zlon).index(x)]
-        ys.append(np.nan if np.all(np.isnan(col)) else zlat[yi][np.nanargmax(col)])
-    return np.array(xs), np.array(ys)
-
-
 fig, ax = plt.subplots(figsize=(11, 4.6))
 an_levels = [-12, -8, -5, -3, -1.5, -0.5, 0.5, 1.5, 3, 5, 8, 12]
 an_cmap = ListedColormap(plt.get_cmap("BrBG")(np.linspace(0.04, 0.96, len(an_levels) + 1)))
@@ -319,29 +307,13 @@ pc = ax.pcolormesh(zlon, zlat, gp - gl, cmap=an_cmap, norm=BoundaryNorm(an_level
                    shading="nearest", zorder=1, rasterized=True)
 coast(ax, 90, 240, -36, 26, fill=False)
 frame(ax, 90, 240, -36, 26, 30, 10)
-lines = {}
-for name, (la0, la1, lo0, lo1) in {"SPCZ": (-30, 0, 155, 220), "ITCZ": (-25, 15, 110, 150)}.items():
-    xs, now = max_lat(gp, la0, la1, lo0, lo1)
-    _, nrm = max_lat(gl, la0, la1, lo0, lo1)
-    sm = lambda y: np.array([np.nanmean(y[max(0, i - 1):i + 2]) for i in range(len(y))])
-    lines_raw = (now, nrm)
-    now, nrm = sm(now), sm(nrm)
-    ax.plot(xs, nrm, color=INK, lw=1.1, ls=(0, (3, 2)), zorder=5)
-    ax.plot(xs, now, color=INK, lw=2.0, zorder=6)
-    ax.text(xs[-1] + 1.5, now[-1], name, fontsize=8, fontweight=600, color=INK, va="center", zorder=6,
-            bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none", alpha=0.85))
-    lines[name] = {"now": round(float(np.nanmean(lines_raw[0])), 1), "normal": round(float(np.nanmean(lines_raw[1])), 1)}
-from matplotlib.lines import Line2D
-ax.legend([Line2D([], [], color=INK, lw=2), Line2D([], [], color=INK, lw=1.1, ls=(0, (3, 2)))],
-          [f"Latitude of maximum rainfall, {ktime[nk - 1]:%B %Y}", f"1991–2020 {ktime[nk - 1]:%B} normal"],
-          loc="lower left", fontsize=7.5, frameon=True, framealpha=0.9, edgecolor="none", borderpad=0.5)
 cb = fig.colorbar(pc, ax=ax, orientation="horizontal", fraction=0.05, pad=0.1, aspect=50, shrink=0.5,
                   ticks=an_levels, anchor=(1.0, 0.5))
 cb.outline.set_linewidth(0.4)
 cb.ax.tick_params(labelsize=6.5, length=2)
 cb.set_label("Rainfall anomaly, mm/day (1991–2020 base)", fontsize=7.5, color=INK2)
 save(fig, "convergence")
-meta["convergence"] = {"month": ktime[nk - 1].strftime("%Y-%m"), "lines": lines,
+meta["convergence"] = {"month": ktime[nk - 1].strftime("%Y-%m"),
                        "source": "NOAA GPCP v2.3 monthly, 2.5°; anomaly against the 1991–2020 monthly mean"}
 
 with open(os.path.join(OUT, "maps.json"), "w") as f:
