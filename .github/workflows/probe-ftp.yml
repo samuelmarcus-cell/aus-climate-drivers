@@ -1,4 +1,4 @@
-# Temporary: list what the Bureau of Meteorology's public anonymous FTP server offers. Delete after use.
+# Temporary probe. Delete after use.
 name: Probe BoM FTP
 on:
   push:
@@ -10,5 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          F=ftp://ftp.bom.gov.au/anon/home/ncc/www
-          for n in 1 2 3; do curl -s --max-time 60 -o l$n.gif "$F/drought/colour/latest$n.lr.gif"; echo "=== B64 latest$n $(wc -c < l$n.gif)"; base64 -w0 l$n.gif; echo; done
+          J=$(curl -s --max-time 60 -A "aus-climate-drivers" "https://charts.ecmwf.int/opencharts-api/v1/products/c3s_seasonal_plume_ecmf/?area=iod")
+          echo "$J"
+          H=$(echo "$J" | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['link']['href'])")
+          curl -s --max-time 60 -o c.png "$H"; file c.png
+          python3 -c "from PIL import Image" 2>/dev/null || pip -q install pillow
+          python3 -c "from PIL import Image;im=Image.open('c.png');im.thumbnail((900,900));im.convert('RGB').save('s.jpg',quality=70)"
+          echo "=== B64"; base64 -w0 s.jpg; echo
