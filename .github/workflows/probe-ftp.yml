@@ -11,6 +11,16 @@ jobs:
     steps:
       - run: |
           F=ftp://ftp.bom.gov.au/anon/home/ncc/www
-          for p in change/ awa/ awah/ climatology/ cmb/; do echo "=== $p"; curl -s --max-time 60 --list-only "$F/$p" | head -30; done
-          for d in $(curl -s --max-time 60 --list-only "$F/change/" | head -10); do echo "=== change/$d"; curl -s --max-time 60 --list-only "$F/change/$d/" | head -20; done
-          echo "=== gen/clim_data"; curl -s --max-time 60 --list-only "ftp://ftp.bom.gov.au/anon/gen/clim_data/" | head -30
+          curl -s --max-time 60 -I "$F/change/AWAP_025/rain_month_latest.nc"
+          curl -s --max-time 300 -o r.nc "$F/change/AWAP_025/rain_month_latest.nc"; ls -l r.nc; file r.nc
+          python3 -m pip install --quiet --break-system-packages netCDF4 numpy || python3 -m pip install --quiet netCDF4 numpy
+          python3 - <<'PY'
+          import netCDF4 as nc, numpy as np
+          d=nc.Dataset('r.nc'); print(d)
+          for k,v in d.variables.items(): print(k, v.dimensions, v.shape, {a:getattr(v,a) for a in v.ncattrs()})
+          t=d.variables[[k for k in d.variables if k.startswith('time')][0]]
+          print('first/last time', nc.num2date(t[0],t.units), nc.num2date(t[-1],t.units))
+          PY
+          echo "=== Rgrids"; curl -s --max-time 60 --list-only "$F/change/Rgrids/" | tail -15
+          echo "=== awa/rainfall"; curl -s --max-time 60 --list-only "$F/awa/rainfall/" | tail -15
+          echo "=== climatology/rainfall"; curl -s --max-time 60 --list-only "$F/climatology/rainfall/" | head -20
