@@ -231,30 +231,46 @@ image("vp200_hov", ["/products/intraseasonal/tlon_vpot_web_2.gif"], mjo_page,
 # The yearly file has each day's value with the 1979-(last year) percentiles for that day.
 # ---------------------------------------------------------------------------
 OZ = "https://ozonewatch.gsfc.nasa.gov/meteorology/figures/merra2/wind/u60s_10_{y}_merra2.txt"
+
+
+def parse_oz(txt):
+    """Header fields and daily rows of one yearly Ozone Watch wind file."""
+    head, rows = {}, []
+    for line in txt.splitlines():
+        if ":" in line and not line[:4].isdigit():
+            k, v = line.split(":", 1)
+            head[k.strip()] = v.strip()
+        elif line[:4].isdigit():
+            p = line.split()
+            vals = [float(x) for x in p[1:9]]
+            rows.append({"date": p[0], "u": None if vals[0] <= -9990 else vals[0], "min": vals[1], "p10": vals[2],
+                         "p30": vals[3], "mean": vals[4], "p70": vals[5], "p90": vals[6], "max": vals[7],
+                         "fcst": int(p[9]) if len(p) > 9 else 0})
+    return head, rows
+
+
+# Each successful download is also kept in the cache, so when Ozone Watch cannot be reached (it sometimes
+# refuses or times out on GitHub's servers) the page shows the last copy with its own, older date.
 for y in (NOW.year, NOW.year - 1):
+    keep = os.path.join(CACHE, f"ozonewatch_u60s_10_{y}.txt")
     try:
-        txt = fetch(OZ.format(y=y))
-        head = {}
-        rows = []
-        for line in txt.splitlines():
-            if ":" in line and not line[:4].isdigit():
-                k, v = line.split(":", 1)
-                head[k.strip()] = v.strip()
-            elif line[:4].isdigit():
-                p = line.split()
-                vals = [float(x) for x in p[1:9]]
-                rows.append({"date": p[0], "u": None if vals[0] <= -9990 else vals[0], "min": vals[1], "p10": vals[2],
-                             "p30": vals[3], "mean": vals[4], "p70": vals[5], "p90": vals[6], "max": vals[7],
-                             "fcst": int(p[9]) if len(p) > 9 else 0})
-        if sum(r["u"] is not None for r in rows) < 30:
-            continue
-        out["vortex_u60_10"] = {"url": OZ.format(y=y), "page": "https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html",
-                                "source": head.get("Source", ""), "climatology": head.get("Climatology", ""), "rows": rows}
-        last = [r for r in rows if r["u"] is not None][-1]
-        print(f"vortex wind 60S 10 hPa: {last['date']} {last['u']} m/s (mean {last['mean']})")
-        break
+        txt, from_cache = fetch(OZ.format(y=y)), False
+        with open(keep, "w") as f:
+            f.write(txt)
     except Exception as e:
-        print("vortex wind skipped:", e)
+        print("vortex wind download failed:", e)
+        if not os.path.exists(keep):
+            continue
+        txt, from_cache = open(keep).read(), True
+    head, rows = parse_oz(txt)
+    if sum(r["u"] is not None for r in rows) < 30:
+        continue
+    out["vortex_u60_10"] = {"url": OZ.format(y=y), "page": "https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html",
+                            "source": head.get("Source", ""), "climatology": head.get("Climatology", ""), "rows": rows,
+                            "from_cache": from_cache}
+    last = [r for r in rows if r["u"] is not None][-1]
+    print(f"vortex wind 60S 10 hPa: {last['date']} {last['u']} m/s (mean {last['mean']})" + (" [cached copy]" if from_cache else ""))
+    break
 
 # ---------------------------------------------------------------------------
 # Spring vortex history: October-November mean of the daily 60S, 10 hPa zonal wind (MERRA-2,
