@@ -268,7 +268,7 @@ for y in (NOW.year, NOW.year - 1):
     out["vortex_u60_10"] = {"url": OZ.format(y=y), "page": "https://ozonewatch.gsfc.nasa.gov/meteorology/SH.html",
                             "source": head.get("Source", ""), "climatology": head.get("Climatology", ""), "rows": rows,
                             "from_cache": from_cache}
-    last = [r for r in rows if r["u"] is not None][-1]
+    last = [r for r in rows if r["u"] is not None and not r["fcst"]][-1]     # last observed day, not forecast
     print(f"vortex wind 60S 10 hPa: {last['date']} {last['u']} m/s (mean {last['mean']})" + (" [cached copy]" if from_cache else ""))
     break
 
