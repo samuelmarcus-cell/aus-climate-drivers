@@ -28,10 +28,33 @@ NOW = dt.datetime.now(dt.timezone.utc)
 out = {"fetched": NOW.strftime("%Y-%m-%d %H:%M UTC")}
 
 
-def fetch(url, binary=False):
-    with urllib.request.urlopen(url, timeout=60) as r:
-        b = r.read()
-    return b if binary else b.decode("utf-8", "replace")
+# GitHub's runners have no IPv6 route, but some servers (NASA Ozone Watch) offer an IPv6 address first,
+# which fails with "Network is unreachable". Ask for IPv4 addresses when a server has them.
+import socket
+_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_first(host, *a, **k):
+    res = _getaddrinfo(host, *a, **k)
+    v4 = [r for r in res if r[0] == socket.AF_INET]
+    return v4 or res
+
+
+socket.getaddrinfo = _ipv4_first
+
+
+def fetch(url, binary=False, tries=3):
+    """Download a URL, trying up to three times (waiting 10 s, then 30 s) before giving up."""
+    import time
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                b = r.read()
+            return b if binary else b.decode("utf-8", "replace")
+        except Exception:
+            if k == tries - 1:
+                raise
+            time.sleep((10, 30)[min(k, 1)])
 
 
 def tables(page):

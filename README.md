@@ -1,6 +1,6 @@
 # Australian Climate Drivers
 
-**Live page: https://samuelmarcus-cell.github.io/aus-climate-drivers/** (rebuilt every Tuesday morning, Australian time)
+**Live page: https://samuelmarcus-cell.github.io/aus-climate-drivers/** (rebuilt every Thursday morning, Australian time)
 
 A weekly one-page brief on the main climate drivers of Australian rainfall and temperature, for
 climate scientists: ENSO (with NOAA's outlook), the Indian Ocean Dipole, the Southern Annular Mode,

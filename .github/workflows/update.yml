@@ -1,5 +1,6 @@
 # Weekly refresh: update the data cache, build the page, publish to GitHub Pages.
-# Runs Mondays 23:47 UTC (Tuesday 10:47 in Melbourne during daylight saving), on demand, and on code pushes.
+# Runs Wednesdays 20:13 UTC (Thursday 07:13 in Melbourne during daylight saving), on demand, and on code pushes.
+# Wednesday, because daily OISST arrives 2-3 days late: by then the week ending Sunday is complete.
 #
 # The pipeline keeps small CSV series in cache/ and downloads only new months (plus a few recent ones,
 # which NOAA revises). This workflow commits the updated cache back to the repository with [skip ci],
@@ -8,7 +9,7 @@ name: Update dashboard
 
 on:
   schedule:
-    - cron: "47 23 * * 1"
+    - cron: "13 20 * * 3"     # Wednesday 20:13 UTC = Thursday 07:13 in Melbourne (AEDT), once the week to Sunday is in OISST
   workflow_dispatch:
   push:
     branches: [main]
